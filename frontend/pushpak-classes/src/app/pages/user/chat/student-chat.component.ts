@@ -5,6 +5,7 @@ import { HttpEventType } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { ChatService } from '../../../core/services/chat.service';
+import { ProfileService } from '../../../core/services/profile.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { ChatAttachmentDto, ChatConversationDto, ChatMessageDto, ChatPeerDto } from '../../../core/models/chat.models';
@@ -40,6 +41,48 @@ import { extractInitials, resolveBackendAssetUrl } from '../../../core/utils/url
             class="col-12 col-md-5 col-lg-4 border-end d-flex flex-column chat-sidebar"
             [class.d-none]="activeConversation() && isMobileThreadOpen()"
             [class.d-md-flex]="true">
+            <!-- Own Profile Picture & Quick Status Bar -->
+            <input #myAvatarInput type="file" accept="image/png, image/jpeg, image/jpg" class="d-none" (change)="onMyAvatarSelected($event)" />
+            <div class="px-3 py-2 border-bottom bg-white d-flex align-items-center justify-content-between gap-2">
+              <div class="d-flex align-items-center gap-2 min-w-0">
+                <div class="chat-avatar peer-avatar flex-shrink-0 overflow-hidden" style="width: 36px; height: 36px;">
+                  @if (resolveAvatar(authService.currentUser()?.profileImageUrl); as mySrc) {
+                    <img [src]="mySrc" alt="My Photo" class="w-100 h-100 object-fit-cover" />
+                  } @else {
+                    <span>{{ getInitials(authService.currentUser()?.fullName || 'Student') }}</span>
+                  }
+                </div>
+                <div class="min-w-0">
+                  <div class="fw-semibold small text-dark text-truncate">{{ authService.currentUser()?.fullName }}</div>
+                  <div class="text-muted" style="font-size: 0.72rem;">My Chat Profile</div>
+                </div>
+              </div>
+              <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                <button
+                  type="button"
+                  class="btn btn-outline-primary btn-sm py-1 px-2"
+                  title="Change my profile picture"
+                  [disabled]="isUpdatingMyAvatar()"
+                  (click)="myAvatarInput.click()">
+                  @if (isUpdatingMyAvatar()) {
+                    <span class="spinner-border spinner-border-sm"></span>
+                  } @else {
+                    <i class="bi bi-camera-fill"></i>
+                  }
+                </button>
+                @if (authService.currentUser()?.profileImageUrl) {
+                  <button
+                    type="button"
+                    class="btn btn-outline-danger btn-sm py-1 px-2"
+                    title="Remove my profile picture"
+                    [disabled]="isUpdatingMyAvatar()"
+                    (click)="onRemoveMyAvatar()">
+                    <i class="bi bi-trash3"></i>
+                  </button>
+                }
+              </div>
+            </div>
+
             <div class="p-3 border-bottom bg-light bg-opacity-50">
               <div class="input-group input-group-sm">
                 <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
@@ -76,7 +119,7 @@ import { extractInitials, resolveBackendAssetUrl } from '../../../core/utils/url
                     [class.conv-active]="activeConversation()?.id === conv.id"
                     (click)="selectConversation(conv)">
                     <div class="chat-avatar flex-shrink-0 overflow-hidden" [ngClass]="conv.isGroup ? 'group-avatar' : 'peer-avatar'">
-                      @if (!conv.isGroup && resolveAvatar(conv.avatarUrl); as src) {
+                      @if (resolveAvatar(conv.avatarUrl); as src) {
                         <img [src]="src" [alt]="conv.title" class="w-100 h-100 object-fit-cover" />
                       } @else if (conv.isGroup) {
                         <i class="bi bi-people-fill"></i>
@@ -131,7 +174,7 @@ import { extractInitials, resolveBackendAssetUrl } from '../../../core/utils/url
                     <i class="bi bi-arrow-left"></i>
                   </button>
                   <div class="chat-avatar flex-shrink-0 overflow-hidden" [ngClass]="conv.isGroup ? 'group-avatar' : 'peer-avatar'">
-                    @if (!conv.isGroup && resolveAvatar(conv.avatarUrl); as src) {
+                    @if (resolveAvatar(conv.avatarUrl); as src) {
                       <img [src]="src" [alt]="conv.title" class="w-100 h-100 object-fit-cover" />
                     } @else if (conv.isGroup) {
                       <i class="bi bi-people-fill"></i>
@@ -154,7 +197,20 @@ import { extractInitials, resolveBackendAssetUrl } from '../../../core/utils/url
                 </div>
 
                 @if (conv.isGroup) {
+                  <input #groupAvatarInput type="file" accept="image/png, image/jpeg, image/jpg" class="d-none" (change)="onGroupAvatarSelected($event, conv)" />
                   <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-secondary"
+                      title="Add or change group picture"
+                      [disabled]="isUpdatingGroupAvatar()"
+                      (click)="groupAvatarInput.click()">
+                      @if (isUpdatingGroupAvatar()) {
+                        <span class="spinner-border spinner-border-sm"></span>
+                      } @else {
+                        <i class="bi bi-camera"></i>
+                      }
+                    </button>
                     <button type="button" class="btn btn-sm btn-outline-primary" (click)="openMembersModal()">
                       <i class="bi bi-person-lines-fill me-1"></i>Members ({{ conv.memberCount }})
                     </button>
@@ -473,6 +529,34 @@ import { extractInitials, resolveBackendAssetUrl } from '../../../core/utils/url
               <button type="button" class="btn-close" aria-label="Close" (click)="closeModal()"></button>
             </div>
             <div class="card-body p-3">
+              <!-- Group Profile Picture Controls -->
+              <input #modalGroupAvatarInput type="file" accept="image/png, image/jpeg, image/jpg" class="d-none" (change)="onGroupAvatarSelected($event, conv)" />
+              <div class="d-flex align-items-center justify-content-between gap-3 p-2 mb-3 rounded-3 bg-light">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                  <div class="chat-avatar group-avatar flex-shrink-0 overflow-hidden">
+                    @if (resolveAvatar(conv.avatarUrl); as gSrc) {
+                      <img [src]="gSrc" [alt]="conv.title" class="w-100 h-100 object-fit-cover" />
+                    } @else {
+                      <i class="bi bi-people-fill"></i>
+                    }
+                  </div>
+                  <div class="min-w-0">
+                    <div class="fw-semibold small text-truncate">Group Picture</div>
+                    <small class="text-muted">JPG or PNG, max 2 MB</small>
+                  </div>
+                </div>
+                <div class="d-flex gap-1 flex-shrink-0">
+                  <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="isUpdatingGroupAvatar()" (click)="modalGroupAvatarInput.click()">
+                    {{ conv.avatarUrl ? 'Change' : 'Add Photo' }}
+                  </button>
+                  @if (conv.avatarUrl) {
+                    <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="isUpdatingGroupAvatar()" (click)="onRemoveGroupAvatar(conv)">
+                      <i class="bi bi-trash3"></i>
+                    </button>
+                  }
+                </div>
+              </div>
+
               <div class="small fw-semibold text-uppercase text-muted mb-2">Current Members ({{ conv.members.length }})</div>
               <div class="peer-list overflow-auto border rounded mb-3" style="max-height: 170px;">
                 @for (m of conv.members; track m.userId) {
@@ -623,7 +707,8 @@ import { extractInitials, resolveBackendAssetUrl } from '../../../core/utils/url
 })
 export class StudentChatComponent implements OnInit, OnDestroy {
   private chatService = inject(ChatService);
-  private authService = inject(AuthService);
+  private profileService = inject(ProfileService);
+  authService = inject(AuthService);
   private toastService = inject(ToastService);
   private confirmService = inject(ConfirmDialogService);
 
@@ -639,6 +724,8 @@ export class StudentChatComponent implements OnInit, OnDestroy {
   isLoadingPeers = signal(false);
   isSending = signal(false);
   isSubmittingModal = signal(false);
+  isUpdatingMyAvatar = signal(false);
+  isUpdatingGroupAvatar = signal(false);
 
   isMobileThreadOpen = signal(false);
   modalMode = signal<'none' | 'direct' | 'group' | 'members'>('none');
@@ -1053,6 +1140,94 @@ export class StudentChatComponent implements OnInit, OnDestroy {
       error: (err) => {
         this.isSubmittingModal.set(false);
         this.toastService.showError(err.error?.detail || err.error?.message || 'Unable to add members.', 'Error');
+      }
+    });
+  }
+
+  onMyAvatarSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    if (!input.files || input.files.length === 0 || this.isUpdatingMyAvatar()) return;
+    const file = input.files[0];
+    input.value = '';
+
+    if (file.size > 2 * 1024 * 1024) {
+      this.toastService.showError('Profile photo must be under 2 MB.', 'Too Large');
+      return;
+    }
+
+    this.isUpdatingMyAvatar.set(true);
+    this.profileService.uploadPhoto(file).subscribe({
+      next: (res) => {
+        this.isUpdatingMyAvatar.set(false);
+        this.authService.updateCurrentUser({ profileImageUrl: res.profileImageUrl });
+        this.toastService.showSuccess('Your profile picture has been updated!', 'Saved');
+      },
+      error: (err) => {
+        this.isUpdatingMyAvatar.set(false);
+        this.toastService.showError(err.error?.detail || err.error?.message || 'Unable to update profile picture.', 'Error');
+      }
+    });
+  }
+
+  onRemoveMyAvatar(): void {
+    if (this.isUpdatingMyAvatar()) return;
+    this.isUpdatingMyAvatar.set(true);
+    this.profileService.deletePhoto().subscribe({
+      next: () => {
+        this.isUpdatingMyAvatar.set(false);
+        this.authService.updateCurrentUser({ profileImageUrl: null });
+        this.toastService.showSuccess('Profile picture removed.', 'Removed');
+      },
+      error: (err) => {
+        this.isUpdatingMyAvatar.set(false);
+        this.toastService.showError(err.error?.detail || err.error?.message || 'Unable to remove profile picture.', 'Error');
+      }
+    });
+  }
+
+  onGroupAvatarSelected(event: Event, conv: ChatConversationDto): void {
+    const input = event.target as HTMLInputElement;
+    if (!input.files || input.files.length === 0 || this.isUpdatingGroupAvatar()) return;
+    const file = input.files[0];
+    input.value = '';
+
+    if (file.size > 2 * 1024 * 1024) {
+      this.toastService.showError('Group picture must be under 2 MB.', 'Too Large');
+      return;
+    }
+
+    this.isUpdatingGroupAvatar.set(true);
+    this.chatService.uploadGroupAvatar(conv.id, file).subscribe({
+      next: (updated) => {
+        this.isUpdatingGroupAvatar.set(false);
+        this.upsertConversation(updated);
+        if (this.activeConversation()?.id === updated.id) {
+          this.activeConversation.set(updated);
+        }
+        this.toastService.showSuccess('Group picture updated!', 'Saved');
+      },
+      error: (err) => {
+        this.isUpdatingGroupAvatar.set(false);
+        this.toastService.showError(err.error?.detail || err.error?.message || 'Unable to update group picture.', 'Error');
+      }
+    });
+  }
+
+  onRemoveGroupAvatar(conv: ChatConversationDto): void {
+    if (this.isUpdatingGroupAvatar()) return;
+    this.isUpdatingGroupAvatar.set(true);
+    this.chatService.removeGroupAvatar(conv.id).subscribe({
+      next: (updated) => {
+        this.isUpdatingGroupAvatar.set(false);
+        this.upsertConversation(updated);
+        if (this.activeConversation()?.id === updated.id) {
+          this.activeConversation.set(updated);
+        }
+        this.toastService.showSuccess('Group picture removed.', 'Removed');
+      },
+      error: (err) => {
+        this.isUpdatingGroupAvatar.set(false);
+        this.toastService.showError(err.error?.detail || err.error?.message || 'Unable to remove group picture.', 'Error');
       }
     });
   }

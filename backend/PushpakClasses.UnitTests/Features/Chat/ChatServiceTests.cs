@@ -271,4 +271,85 @@ public class ChatServiceTests
         var ex = await act.Should().ThrowAsync<AuthException>();
         ex.Which.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
+
+    [Fact]
+    public async Task UploadGroupAvatarAsync_PersistsPhotoSetsUrlAndServesViaGetGroupAvatar()
+    {
+        using var context = CreateDbContext();
+        await SeedUsersAsync(context);
+        var service = new ChatService(context, _currentUserMock.Object, _notifierMock.Object);
+
+        var group = await service.CreateGroupConversationAsync(new CreateGroupChatRequestDto
+        {
+            Title = "Polity Group",
+            MemberIds = new List<Guid> { _bobId }
+        });
+        var imageBytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+
+        await using var stream = new System.IO.MemoryStream(imageBytes);
+        var updated = await service.UploadGroupAvatarAsync(group.Id, stream, "group.png", "image/png");
+
+        updated.AvatarUrl.Should().StartWith($"/api/chat/conversations/{group.Id}/avatar?v=");
+        var stored = await service.GetGroupAvatarAsync(group.Id);
+        stored.Should().NotBeNull();
+        stored!.Value.ContentType.Should().Be("image/png");
+        stored.Value.Data.Should().Equal(imageBytes);
+
+        // Replace with a JPEG image
+        var jpegBytes = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0 };
+        await using var replaceStream = new System.IO.MemoryStream(jpegBytes);
+        var replaced = await service.UploadGroupAvatarAsync(group.Id, replaceStream, "updated.jpg", "image/jpeg");
+
+        replaced.AvatarUrl.Should().StartWith($"/api/chat/conversations/{group.Id}/avatar?v=");
+        var storedAfterReplace = await service.GetGroupAvatarAsync(group.Id);
+        storedAfterReplace!.Value.ContentType.Should().Be("image/jpeg");
+        storedAfterReplace.Value.Data.Should().Equal(jpegBytes);
+    }
+
+    [Fact]
+    public async Task UploadGroupAvatarAsync_NonMemberOrDirectChat_ThrowsForbiddenOrBadRequest()
+    {
+        using var context = CreateDbContext();
+        await SeedUsersAsync(context);
+        var service = new ChatService(context, _currentUserMock.Object, _notifierMock.Object);
+
+        var dm = await service.GetOrCreateDirectConversationAsync(_bobId);
+        await using var dmStream = new System.IO.MemoryStream(new byte[] { 1, 2, 3 });
+        var dmAct = () => service.UploadGroupAvatarAsync(dm.Id, dmStream, "avatar.png", "image/png");
+        var dmEx = await dmAct.Should().ThrowAsync<AuthException>();
+        dmEx.Which.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var group = await service.CreateGroupConversationAsync(new CreateGroupChatRequestDto
+        {
+            Title = "Alice & Bob",
+            MemberIds = new List<Guid> { _bobId }
+        });
+        _currentUserMock.Setup(u => u.UserId).Returns(_charlieId);
+
+        await using var nonMemberStream = new System.IO.MemoryStream(new byte[] { 1, 2, 3 });
+        var nonMemberAct = () => service.UploadGroupAvatarAsync(group.Id, nonMemberStream, "avatar.png", "image/png");
+        var nonMemberEx = await nonMemberAct.Should().ThrowAsync<AuthException>();
+        nonMemberEx.Which.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task RemoveGroupAvatarAsync_DeletesPhotoAndClearsAvatarUrl()
+    {
+        using var context = CreateDbContext();
+        await SeedUsersAsync(context);
+        var service = new ChatService(context, _currentUserMock.Object, _notifierMock.Object);
+
+        var group = await service.CreateGroupConversationAsync(new CreateGroupChatRequestDto
+        {
+            Title = "CSAT Prep",
+            MemberIds = new List<Guid> { _bobId }
+        });
+        await using var stream = new System.IO.MemoryStream(new byte[] { 0x89, 0x50, 0x4E, 0x47 });
+        await service.UploadGroupAvatarAsync(group.Id, stream, "group.png", "image/png");
+
+        var cleared = await service.RemoveGroupAvatarAsync(group.Id);
+
+        cleared.AvatarUrl.Should().BeNull();
+        (await service.GetGroupAvatarAsync(group.Id)).Should().BeNull();
+    }
 }

@@ -86,6 +86,51 @@ public class ChatController : ControllerBase
         return Ok(result);
     }
 
+    [HttpPost("conversations/{id:guid}/avatar")]
+    [Consumes("multipart/form-data")]
+    [ProducesResponseType(typeof(ChatConversationDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> UploadGroupAvatar(
+        Guid id,
+        IFormFile? photo,
+        CancellationToken cancellationToken)
+    {
+        if (photo == null || photo.Length == 0)
+        {
+            return BadRequest(new { message = "Photo file is required." });
+        }
+
+        using var stream = photo.OpenReadStream();
+        var result = await _chatService.UploadGroupAvatarAsync(id, stream, photo.FileName, photo.ContentType, cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpGet("conversations/{id:guid}/avatar")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetGroupAvatar(Guid id, CancellationToken cancellationToken)
+    {
+        var photo = await _chatService.GetGroupAvatarAsync(id, cancellationToken);
+        if (photo == null)
+        {
+            return NotFound();
+        }
+
+        Response.Headers.CacheControl = Request.Query.ContainsKey("v")
+            ? "public, max-age=31536000, immutable"
+            : "no-cache";
+
+        return File(photo.Value.Data, photo.Value.ContentType);
+    }
+
+    [HttpDelete("conversations/{id:guid}/avatar")]
+    [ProducesResponseType(typeof(ChatConversationDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> RemoveGroupAvatar(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await _chatService.RemoveGroupAvatarAsync(id, cancellationToken);
+        return Ok(result);
+    }
+
     [HttpDelete("conversations/{id:guid}/leave")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> LeaveGroup(Guid id, CancellationToken cancellationToken)

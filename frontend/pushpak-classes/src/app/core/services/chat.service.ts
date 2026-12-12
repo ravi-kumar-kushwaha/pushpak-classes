@@ -57,6 +57,16 @@ export class ChatService {
     return this.http.post<ChatConversationDto>(`${this.apiUrl}/conversations/${conversationId}/members`, { userIds });
   }
 
+  uploadGroupAvatar(conversationId: string, file: File): Observable<ChatConversationDto> {
+    const formData = new FormData();
+    formData.append('photo', file, file.name);
+    return this.http.post<ChatConversationDto>(`${this.apiUrl}/conversations/${conversationId}/avatar`, formData);
+  }
+
+  removeGroupAvatar(conversationId: string): Observable<ChatConversationDto> {
+    return this.http.delete<ChatConversationDto>(`${this.apiUrl}/conversations/${conversationId}/avatar`);
+  }
+
   leaveGroup(conversationId: string): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/conversations/${conversationId}/leave`);
   }

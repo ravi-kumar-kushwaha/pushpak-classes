@@ -5,6 +5,7 @@ import { of, Subject } from 'rxjs';
 import { StudentChatComponent } from './student-chat.component';
 import { ChatService } from '../../../core/services/chat.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { ProfileService } from '../../../core/services/profile.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { ChatConversationDto, ChatMessageDto, ChatPeerDto } from '../../../core/models/chat.models';
@@ -12,6 +13,14 @@ import { ChatConversationDto, ChatMessageDto, ChatPeerDto } from '../../../core/
 describe('StudentChatComponent', () => {
   let component: StudentChatComponent;
   let fixture: ComponentFixture<StudentChatComponent>;
+  let authServiceMock: {
+    currentUser: ReturnType<typeof signal<any>>;
+    updateCurrentUser: ReturnType<typeof vi.fn>;
+  };
+  let profileServiceMock: {
+    uploadPhoto: ReturnType<typeof vi.fn>;
+    deletePhoto: ReturnType<typeof vi.fn>;
+  };
   let chatServiceMock: {
     connectionState: ReturnType<typeof signal>;
     messageReceived$: ReturnType<Subject<ChatMessageDto>['asObservable']>;
@@ -25,6 +34,8 @@ describe('StudentChatComponent', () => {
     sendMessage: ReturnType<typeof vi.fn>;
     sendAttachments: ReturnType<typeof vi.fn>;
     downloadAttachment: ReturnType<typeof vi.fn>;
+    uploadGroupAvatar: ReturnType<typeof vi.fn>;
+    removeGroupAvatar: ReturnType<typeof vi.fn>;
     markRead: ReturnType<typeof vi.fn>;
     connectRealtime: ReturnType<typeof vi.fn>;
     disconnectRealtime: ReturnType<typeof vi.fn>;
@@ -81,6 +92,14 @@ describe('StudentChatComponent', () => {
       })),
       sendAttachments: vi.fn(),
       downloadAttachment: vi.fn().mockReturnValue(of(new Blob(['img'], { type: 'image/png' }))),
+      uploadGroupAvatar: vi.fn().mockReturnValue(of({
+        ...mockConv,
+        avatarUrl: '/api/chat/conversations/conv-1/avatar?v=123'
+      })),
+      removeGroupAvatar: vi.fn().mockReturnValue(of({
+        ...mockConv,
+        avatarUrl: undefined
+      })),
       markRead: vi.fn().mockReturnValue(of(void 0)),
       connectRealtime: vi.fn().mockResolvedValue(undefined),
       disconnectRealtime: vi.fn().mockResolvedValue(undefined),
@@ -88,11 +107,25 @@ describe('StudentChatComponent', () => {
       sendTyping: vi.fn().mockResolvedValue(undefined)
     };
 
+    const currentUserSignal = signal<any>({ id: 'user-1', fullName: 'Alice', role: 'User', profileImageUrl: null });
+    authServiceMock = {
+      currentUser: currentUserSignal,
+      updateCurrentUser: vi.fn((partial: Record<string, unknown>) => {
+        currentUserSignal.update(u => u ? { ...u, ...partial } : u);
+      })
+    };
+
+    profileServiceMock = {
+      uploadPhoto: vi.fn().mockReturnValue(of({ profileImageUrl: '/api/me/photo/user-1?v=99', message: 'Updated' })),
+      deletePhoto: vi.fn().mockReturnValue(of({ message: 'Removed' }))
+    };
+
     await TestBed.configureTestingModule({
       imports: [StudentChatComponent],
       providers: [
         { provide: ChatService, useValue: chatServiceMock },
-        { provide: AuthService, useValue: { currentUser: signal({ id: 'user-1', fullName: 'Alice', role: 'User' }) } },
+        { provide: AuthService, useValue: authServiceMock },
+        { provide: ProfileService, useValue: profileServiceMock },
         { provide: ToastService, useValue: { showSuccess: vi.fn(), showError: vi.fn() } },
         { provide: ConfirmDialogService, useValue: { confirm: vi.fn().mockResolvedValue(true) } }
       ]
@@ -171,5 +204,32 @@ describe('StudentChatComponent', () => {
     );
     expect(fixture.nativeElement.textContent).toContain('Polity.zip');
     expect(fixture.nativeElement.textContent).toContain('4 files');
+  });
+
+  it('updates own profile picture from chat and syncs AuthService.updateCurrentUser', () => {
+    const avatarFile = new File(['png-bytes'], 'me.png', { type: 'image/png' });
+    const fakeInput = { files: [avatarFile], value: 'me.png' } as unknown as HTMLInputElement;
+
+    component.onMyAvatarSelected({ target: fakeInput } as unknown as Event);
+    fixture.detectChanges();
+
+    expect(profileServiceMock.uploadPhoto).toHaveBeenCalledWith(avatarFile);
+    expect(authServiceMock.updateCurrentUser).toHaveBeenCalledWith({
+      profileImageUrl: '/api/me/photo/user-1?v=99'
+    });
+    expect(authServiceMock.currentUser()?.profileImageUrl).toBe('/api/me/photo/user-1?v=99');
+  });
+
+  it('uploads and updates group profile picture for the active group conversation', () => {
+    component.selectConversation(mockConv);
+    const groupFile = new File(['png-bytes'], 'group.png', { type: 'image/png' });
+    const fakeInput = { files: [groupFile], value: 'group.png' } as unknown as HTMLInputElement;
+
+    component.onGroupAvatarSelected({ target: fakeInput } as unknown as Event, mockConv);
+    fixture.detectChanges();
+
+    expect(chatServiceMock.uploadGroupAvatar).toHaveBeenCalledWith('conv-1', groupFile);
+    expect(component.activeConversation()?.avatarUrl).toBe('/api/chat/conversations/conv-1/avatar?v=123');
+    expect(component.conversations().find(c => c.id === 'conv-1')?.avatarUrl).toBe('/api/chat/conversations/conv-1/avatar?v=123');
   });
 });

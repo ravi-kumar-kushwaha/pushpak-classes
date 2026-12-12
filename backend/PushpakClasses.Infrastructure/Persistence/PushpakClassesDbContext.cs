@@ -30,6 +30,7 @@ public class PushpakClassesDbContext : DbContext, IPushpakClassesDbContext
     public DbSet<ChatMember> ChatMembers => Set<ChatMember>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<ChatAttachment> ChatAttachments => Set<ChatAttachment>();
+    public DbSet<ChatGroupPhoto> ChatGroupPhotos => Set<ChatGroupPhoto>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -215,6 +215,10 @@ namespace PushpakClasses.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("AvatarUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -244,6 +248,28 @@ namespace PushpakClasses.Infrastructure.Persistence.Migrations
                     b.HasIndex("LastMessageAtUtc");
 
                     b.ToTable("ChatConversations", (string)null);
+                });
+
+            modelBuilder.Entity("PushpakClasses.Domain.Entities.ChatGroupPhoto", b =>
+                {
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("ConversationId");
+
+                    b.ToTable("ChatGroupPhotos", (string)null);
                 });
 
             modelBuilder.Entity("PushpakClasses.Domain.Entities.ChatMember", b =>
@@ -766,6 +792,17 @@ namespace PushpakClasses.Infrastructure.Persistence.Migrations
                     b.Navigation("Message");
                 });
 
+            modelBuilder.Entity("PushpakClasses.Domain.Entities.ChatGroupPhoto", b =>
+                {
+                    b.HasOne("PushpakClasses.Domain.Entities.ChatConversation", "Conversation")
+                        .WithOne("GroupPhoto")
+                        .HasForeignKey("PushpakClasses.Domain.Entities.ChatGroupPhoto", "ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Conversation");
+                });
+
             modelBuilder.Entity("PushpakClasses.Domain.Entities.ChatMember", b =>
                 {
                     b.HasOne("PushpakClasses.Domain.Entities.ChatConversation", "Conversation")
@@ -927,6 +964,8 @@ namespace PushpakClasses.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("PushpakClasses.Domain.Entities.ChatConversation", b =>
                 {
+                    b.Navigation("GroupPhoto");
+
                     b.Navigation("Members");
 
                     b.Navigation("Messages");

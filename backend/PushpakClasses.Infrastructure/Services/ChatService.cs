@@ -713,6 +713,122 @@ public class ChatService : IChatService
         await _context.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<ChatConversationDto> UploadGroupAvatarAsync(
+        Guid conversationId,
+        Stream fileStream,
+        string fileName,
+        string contentType,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = RequireCurrentUserId();
+        var conversation = await _context.ChatConversations
+            .Include(c => c.Members)
+            .FirstOrDefaultAsync(c => c.Id == conversationId, cancellationToken)
+            ?? throw new AuthException("Conversation not found.", HttpStatusCode.NotFound);
+
+        if (!conversation.IsGroup)
+        {
+            throw new AuthException("Profile photo can only be set on group chats.", HttpStatusCode.BadRequest);
+        }
+
+        if (!conversation.Members.Any(m => m.UserId == userId))
+        {
+            throw new AuthException("You are not a member of this group.", HttpStatusCode.Forbidden);
+        }
+
+        var (bytes, normalizedContentType, _) = await LocalFileStorageService.ValidateAndReadProfileImageAsync(
+            fileStream,
+            fileName,
+            contentType,
+            cancellationToken);
+
+        var now = DateTime.UtcNow;
+        var existingPhoto = await _context.ChatGroupPhotos
+            .FirstOrDefaultAsync(p => p.ConversationId == conversationId, cancellationToken);
+
+        if (existingPhoto == null)
+        {
+            await _context.ChatGroupPhotos.AddAsync(new ChatGroupPhoto
+            {
+                ConversationId = conversationId,
+                ContentType = normalizedContentType,
+                Data = bytes,
+                UpdatedAtUtc = now
+            }, cancellationToken);
+        }
+        else
+        {
+            existingPhoto.ContentType = normalizedContentType;
+            existingPhoto.Data = bytes;
+            existingPhoto.UpdatedAtUtc = now;
+        }
+
+        conversation.AvatarUrl = $"/api/chat/conversations/{conversationId}/avatar?v={now.Ticks}";
+        await _context.SaveChangesAsync(cancellationToken);
+
+        if (_notifier != null)
+        {
+            var memberIds = conversation.Members.Select(m => m.UserId).ToList();
+            await _notifier.NotifyConversationUpdatedAsync(memberIds, conversationId, cancellationToken);
+        }
+
+        var reloaded = await LoadConversationWithMembersAsync(conversationId, cancellationToken);
+        return MapToConversationDto(reloaded, userId, null, null, reloaded.LastMessageAtUtc, 0);
+    }
+
+    public async Task<(byte[] Data, string ContentType)?> GetGroupAvatarAsync(
+        Guid conversationId,
+        CancellationToken cancellationToken = default)
+    {
+        var photo = await _context.ChatGroupPhotos
+            .AsNoTracking()
+            .Where(p => p.ConversationId == conversationId)
+            .Select(p => new { p.Data, p.ContentType })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return photo == null ? null : (photo.Data, photo.ContentType);
+    }
+
+    public async Task<ChatConversationDto> RemoveGroupAvatarAsync(
+        Guid conversationId,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = RequireCurrentUserId();
+        var conversation = await _context.ChatConversations
+            .Include(c => c.Members)
+            .FirstOrDefaultAsync(c => c.Id == conversationId, cancellationToken)
+            ?? throw new AuthException("Conversation not found.", HttpStatusCode.NotFound);
+
+        if (!conversation.IsGroup)
+        {
+            throw new AuthException("Profile photo can only be removed from group chats.", HttpStatusCode.BadRequest);
+        }
+
+        if (!conversation.Members.Any(m => m.UserId == userId))
+        {
+            throw new AuthException("You are not a member of this group.", HttpStatusCode.Forbidden);
+        }
+
+        var existingPhoto = await _context.ChatGroupPhotos
+            .FirstOrDefaultAsync(p => p.ConversationId == conversationId, cancellationToken);
+        if (existingPhoto != null)
+        {
+            _context.ChatGroupPhotos.Remove(existingPhoto);
+        }
+
+        conversation.AvatarUrl = null;
+        await _context.SaveChangesAsync(cancellationToken);
+
+        if (_notifier != null)
+        {
+            var memberIds = conversation.Members.Select(m => m.UserId).ToList();
+            await _notifier.NotifyConversationUpdatedAsync(memberIds, conversationId, cancellationToken);
+        }
+
+        var reloaded = await LoadConversationWithMembersAsync(conversationId, cancellationToken);
+        return MapToConversationDto(reloaded, userId, null, null, reloaded.LastMessageAtUtc, 0);
+    }
+
     private Guid RequireCurrentUserId()
     {
         var userId = _currentUserService.UserId ?? Guid.Empty;
@@ -816,7 +932,7 @@ public class ChatService : IChatService
             Id = conv.Id,
             IsGroup = conv.IsGroup,
             Title = title,
-            AvatarUrl = conv.IsGroup ? null : otherMember?.ProfileImageUrl,
+            AvatarUrl = conv.IsGroup ? conv.AvatarUrl : otherMember?.ProfileImageUrl,
             MemberCount = conv.Members.Count,
             LastMessagePreview = lastMessagePreview,
             LastMessageSenderName = lastMessageSenderName,

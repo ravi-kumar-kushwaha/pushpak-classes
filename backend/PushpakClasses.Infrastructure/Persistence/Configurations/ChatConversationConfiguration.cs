@@ -15,6 +15,9 @@ public class ChatConversationConfiguration : IEntityTypeConfiguration<ChatConver
         builder.Property(c => c.Title)
             .HasMaxLength(120);
 
+        builder.Property(c => c.AvatarUrl)
+            .HasMaxLength(500);
+
         builder.Property(c => c.IsGroup)
             .IsRequired();
 
