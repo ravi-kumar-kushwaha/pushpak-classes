@@ -6,6 +6,7 @@ using PushpakClasses.Domain.Entities;
 using PushpakClasses.Domain.Enums;
 using PushpakClasses.Infrastructure.Persistence;
 using PushpakClasses.Infrastructure.Services;
+using QuestPDF.Fluent;
 using Xunit;
 
 namespace PushpakClasses.UnitTests.Features.Reports;
@@ -93,5 +94,62 @@ public class PdfCertificateServiceTests
         header.Should().Be("%PDF");
 
         fileName.Should().Contain("Certificate_Advanced_Algorithms_").And.EndWith(".pdf");
+    }
+
+    [Fact]
+    public async Task GenerateCertificateAsync_WithCategoryAndDistinction_RendersSinglePageWithoutOverflow()
+    {
+        using var context = CreateDbContext();
+        var category = new Category { Id = Guid.NewGuid(), Name = "General Studies" };
+        var user = new User { Id = Guid.NewGuid(), FullName = "Kamal Prakash Verma", Email = "kamal@test.com", Role = UserRole.User, PasswordHash = "h" };
+        var quiz = new Quiz
+        {
+            Id = Guid.NewGuid(),
+            Title = "UPSC Prelims Indian Polity & Governance Mock Examination 2026",
+            CategoryId = category.Id,
+            DurationMinutes = 60,
+            StartAtUtc = DateTime.UtcNow,
+            EndAtUtc = DateTime.UtcNow.AddHours(2),
+            IsPublished = true,
+            IsDeleted = false
+        };
+        var attempt = new QuizAttempt
+        {
+            Id = Guid.NewGuid(),
+            QuizId = quiz.Id,
+            UserId = user.Id,
+            Status = QuizAttemptStatus.Submitted,
+            Score = 94,
+            TotalMarks = 100,
+            Percent = 94,
+            Passed = true,
+            StartedAtUtc = DateTime.UtcNow.AddMinutes(-35),
+            SubmittedAtUtc = DateTime.UtcNow
+        };
+
+        await context.Categories.AddAsync(category);
+        await context.Users.AddAsync(user);
+        await context.Quizzes.AddAsync(quiz);
+        await context.QuizAttempts.AddAsync(attempt);
+        await context.SaveChangesAsync();
+
+        var service = new PdfCertificateService(context);
+        var (fileBytes, fileName) = await service.GenerateCertificateAsync(attempt.Id);
+        fileBytes.Length.Should().BeGreaterThan(2000);
+        fileName.Should().StartWith("Certificate_UPSC_");
+
+        var doc = PdfCertificateService.CreateCertificateDocument(
+            user.FullName,
+            quiz.Title,
+            category.Name,
+            "94 / 100",
+            "94%",
+            "PASSED WITH DISTINCTION",
+            "December 12, 2026",
+            attempt.Id.ToString()[..8].ToUpperInvariant(),
+            attempt.Id.ToString("N")[..12].ToUpperInvariant());
+
+        var pageImages = doc.GenerateImages().ToList();
+        pageImages.Should().HaveCount(1);
     }
 }
