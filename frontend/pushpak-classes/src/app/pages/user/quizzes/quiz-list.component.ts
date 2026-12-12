@@ -13,7 +13,7 @@ import { AvailableQuizDto } from '../../../core/models/quiz.models';
   standalone: true,
   imports: [CommonModule, FormsModule, RouterModule],
   template: `
-    <div class="container-fluid">
+    <div class="container-fluid px-0 px-sm-2">
       <!-- Title -->
       <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
         <div>
@@ -100,7 +100,7 @@ import { AvailableQuizDto } from '../../../core/models/quiz.models';
 
       <!-- Error State -->
       @if (errorMessage()) {
-        <div class="alert alert-danger d-flex align-items-center justify-content-between shadow-sm mb-4" role="alert">
+        <div class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2 shadow-sm mb-4" role="alert">
           <div class="d-flex align-items-center gap-2">
             <i class="bi bi-exclamation-triangle-fill fs-5"></i>
             <div>{{ errorMessage() }}</div>
@@ -156,9 +156,9 @@ import { AvailableQuizDto } from '../../../core/models/quiz.models';
           @for (quiz of quizzes(); track quiz.id) {
             <div class="col-12 col-md-6 col-xl-4">
               <div class="card border-0 shadow-sm h-100 card-hover d-flex flex-column">
-                <div class="card-body p-4 flex-grow-1">
+                <div class="card-body p-3 p-md-4 flex-grow-1">
                   <!-- Category & Status Badge -->
-                  <div class="d-flex justify-content-between align-items-start mb-2">
+                  <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
                     <span class="badge bg-primary-subtle text-primary text-uppercase px-2 py-1">
                       {{ quiz.categoryName }}
                     </span>
@@ -209,20 +209,20 @@ import { AvailableQuizDto } from '../../../core/models/quiz.models';
                   </div>
 
                   <!-- Schedule & Attempts Details -->
-                  <div class="d-flex justify-content-between text-muted small mb-1">
+                  <div class="d-flex flex-wrap justify-content-between gap-1 text-muted small mb-1">
                     <span>Attempts Allowed:</span>
-                    <span class="fw-semibold text-dark">
+                    <span class="fw-semibold text-dark text-end">
                       {{ quiz.attemptsUsed }} / {{ quiz.allowedAttempts ?? quiz.maxAttempts }} ({{ quiz.attemptsRemaining }} left)
                     </span>
                   </div>
-                  <div class="d-flex justify-content-between text-muted small mb-1">
+                  <div class="d-flex flex-wrap justify-content-between gap-1 text-muted small mb-1">
                     <span>Window:</span>
-                    <span class="text-dark">{{ quiz.startAtUtc | date:'short' }} - {{ quiz.endAtUtc | date:'short' }}</span>
+                    <span class="text-dark text-end">{{ quiz.startAtUtc | date:'short' }} - {{ quiz.endAtUtc | date:'short' }}</span>
                   </div>
                 </div>
 
                 <!-- Card Action Footer -->
-                <div class="card-footer bg-white border-top-0 p-4 pt-0">
+                <div class="card-footer bg-white border-top-0 p-3 p-md-4 pt-0">
                   @if (quiz.hasActiveAttempt && quiz.activeAttemptId) {
                     <!-- Resume Active Attempt Button -->
                     <button 
@@ -302,10 +302,10 @@ import { AvailableQuizDto } from '../../../core/models/quiz.models';
         <!-- Pagination Controls -->
         @if (totalPages() > 1) {
           <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center gap-3 pt-3 border-top">
-            <span class="text-muted small">
+            <span class="text-muted small text-center text-sm-start">
               Page {{ pageNumber() }} of {{ totalPages() }} ({{ totalCount() }} total assessments)
             </span>
-            <ul class="pagination pagination-sm mb-0">
+            <ul class="pagination pagination-sm flex-wrap justify-content-center mb-0">
               <li class="page-item" [class.disabled]="pageNumber() <= 1">
                 <button class="page-link" (click)="onPageChange(pageNumber() - 1)" [disabled]="pageNumber() <= 1">
                   Previous

@@ -29,42 +29,52 @@ import {
     } @else if (attempt(); as att) {
       <div class="quiz-play-container">
         <!-- Sticky Exam Topbar with Authoritative Timer -->
-        <header class="card border-0 shadow-sm mb-4 sticky-top rounded-0 rounded-bottom">
-          <div class="card-body p-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
-            <div>
-              <h5 class="fw-bold mb-0 text-dark">{{ att.quizTitle }}</h5>
-              <div class="text-muted small d-flex align-items-center gap-2">
-                <span>Question {{ currentQuestionIndex() + 1 }} of {{ questions().length }}</span>
-                <span>•</span>
-                <span class="d-flex align-items-center gap-1">
-                  @if (saveStatus() === 'Saving...') {
-                    <span class="spinner-border spinner-border-sm text-secondary" style="width: 12px; height: 12px;"></span>
-                    <span class="text-secondary small">Saving...</span>
-                  } @else if (saveStatus() === 'Saved') {
-                    <i class="bi bi-cloud-check-fill text-success"></i>
-                    <span class="text-success small">Answers saved</span>
-                  } @else {
-                    <i class="bi bi-cloud text-muted"></i>
-                    <span class="text-muted small">Unsaved changes</span>
-                  }
-                </span>
+        <header class="card border-0 shadow-sm mb-3 mb-md-4 sticky-top exam-topbar rounded-0 rounded-bottom">
+          <div class="card-body p-2 p-md-3 d-flex flex-column flex-lg-row justify-content-between align-items-stretch align-items-lg-center gap-2 gap-md-3">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <div class="min-w-0">
+                <h5 class="fw-bold mb-0 text-dark text-truncate exam-title">{{ att.quizTitle }}</h5>
+                <div class="text-muted small d-flex flex-wrap align-items-center gap-1 gap-sm-2">
+                  <span>Question {{ currentQuestionIndex() + 1 }} of {{ questions().length }}</span>
+                  <span>•</span>
+                  <span class="d-inline-flex align-items-center gap-1">
+                    @if (saveStatus() === 'Saving...') {
+                      <span class="spinner-border spinner-border-sm text-secondary" style="width: 12px; height: 12px;"></span>
+                      <span class="text-secondary small">Saving...</span>
+                    } @else if (saveStatus() === 'Saved') {
+                      <i class="bi bi-cloud-check-fill text-success"></i>
+                      <span class="text-success small">Answers saved</span>
+                    } @else {
+                      <i class="bi bi-cloud text-muted"></i>
+                      <span class="text-muted small">Unsaved changes</span>
+                    }
+                  </span>
+                </div>
               </div>
+              <!-- Mobile Navigator Quick Toggle -->
+              <button
+                type="button"
+                class="btn btn-outline-primary btn-sm d-lg-none flex-shrink-0 d-inline-flex align-items-center gap-1"
+                (click)="toggleMobileNavigator()">
+                <i class="bi bi-grid-3x3-gap"></i>
+                <span>{{ answeredCount() }}/{{ questions().length }}</span>
+              </button>
             </div>
 
             <!-- Language Toggle & Server-Authoritative Urgency Timer -->
-            <div class="d-flex align-items-center gap-3">
+            <div class="d-flex flex-wrap align-items-center justify-content-between justify-content-lg-end gap-2 gap-md-3">
               <!-- Language Switcher -->
               <div class="btn-group btn-group-sm shadow-sm" role="group" aria-label="Language Toggle">
                 <button 
                   type="button" 
-                  class="btn py-1 px-3 fw-semibold" 
+                  class="btn py-1 px-2 px-sm-3 fw-semibold" 
                   [ngClass]="selectedLanguage() === 'en' ? 'btn-primary' : 'btn-outline-secondary'"
                   (click)="setLanguage('en')">
                   English
                 </button>
                 <button 
                   type="button" 
-                  class="btn py-1 px-3 fw-semibold" 
+                  class="btn py-1 px-2 px-sm-3 fw-semibold" 
                   [ngClass]="selectedLanguage() === 'hi' ? 'btn-primary' : 'btn-outline-secondary'"
                   (click)="setLanguage('hi')">
                   हिंदी
@@ -72,7 +82,7 @@ import {
               </div>
 
               <div 
-                class="timer-badge px-3 py-2 rounded-3 d-flex align-items-center gap-2 shadow-sm font-monospace fw-bold fs-5"
+                class="timer-badge px-2 px-md-3 py-1 py-md-2 rounded-3 d-flex align-items-center gap-1 gap-sm-2 shadow-sm font-monospace fw-bold exam-timer"
                 [ngClass]="timerCssClass()">
                 <i class="bi bi-stopwatch"></i>
                 <span>{{ timerDisplay() }}</span>
@@ -80,7 +90,7 @@ import {
 
               <button 
                 type="button" 
-                class="btn btn-primary fw-semibold px-4" 
+                class="btn btn-primary btn-sm fw-semibold px-2 px-md-4 py-1 py-md-2 submit-exam-btn" 
                 [disabled]="isSubmitting() || isCompleted()" 
                 (click)="confirmSubmit(false)">
                 @if (isSubmitting()) {
@@ -94,11 +104,11 @@ import {
         </header>
 
         <!-- Main Examination Grid Layout -->
-        <div class="row g-4">
+        <div class="row g-3 g-md-4">
           <!-- Left: Current Question Area -->
-          <div class="col-12 col-lg-8">
-            <div class="card border-0 shadow-sm mb-4">
-              <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+          <div class="col-12 col-lg-8 order-2 order-lg-1">
+            <div class="card border-0 shadow-sm mb-3 mb-md-4">
+              <div class="card-header bg-white py-2 py-md-3 border-bottom d-flex justify-content-between align-items-center">
                 <span class="badge bg-primary-subtle text-primary fs-6 px-3 py-1">
                   Question {{ currentQuestionIndex() + 1 }}
                 </span>
@@ -107,22 +117,22 @@ import {
                 </span>
               </div>
 
-              <div class="card-body p-4">
+              <div class="card-body p-3 p-md-4">
                 <!-- Question Text -->
-                <h5 class="fw-semibold text-dark mb-4 lh-base">
+                <h5 class="fw-semibold text-dark mb-3 mb-md-4 lh-base question-prompt">
                   {{ getQuestionText(currentQuestion()) }}
                 </h5>
 
                 <!-- Options List based on Type -->
-                <div class="options-container d-flex flex-column gap-2 mb-4">
+                <div class="options-container d-flex flex-column gap-2 mb-3 mb-md-4">
                   @for (option of currentQuestion()?.options; track option.id; let idx = $index) {
                     <div 
-                      class="option-card p-3 rounded-3 border d-flex align-items-center gap-3 cursor-pointer"
+                      class="option-card p-3 rounded-3 border d-flex align-items-start align-items-sm-center gap-2 gap-sm-3 cursor-pointer"
                       [class.selected]="isOptionSelected(currentQuestion()?.id!, option.id)"
                       (click)="onSelectOption(currentQuestion()?.id!, option.id, currentQuestion()?.type!)">
                       
                       <!-- Radio / Checkbox Indicator -->
-                      <div class="option-indicator d-flex align-items-center justify-content-center">
+                      <div class="option-indicator d-flex align-items-center justify-content-center flex-shrink-0 pt-1 pt-sm-0">
                         @if (currentQuestion()?.type === 'MultiChoice') {
                           <i 
                             class="bi fs-5" 
@@ -136,7 +146,7 @@ import {
                         }
                       </div>
 
-                      <div class="flex-grow-1 user-select-none">
+                      <div class="flex-grow-1 user-select-none min-w-0">
                         <span class="fw-semibold text-secondary me-2">{{ optionLetter(idx) }}.</span>
                         <span class="text-dark">{{ getOptionText(option) }}</span>
                       </div>
@@ -156,7 +166,7 @@ import {
               </div>
 
               <!-- Question Navigation Controls -->
-              <div class="card-footer bg-white border-top py-3 d-flex justify-content-between align-items-center">
+              <div class="card-footer bg-white border-top py-3 d-flex justify-content-between align-items-center gap-2">
                 <button 
                   type="button" 
                   class="btn btn-outline-secondary" 
@@ -168,14 +178,14 @@ import {
                 @if (currentQuestionIndex() < questions().length - 1) {
                   <button 
                     type="button" 
-                    class="btn btn-primary px-4" 
+                    class="btn btn-primary px-3 px-sm-4" 
                     (click)="nextQuestion()">
                     <span>Next</span> <i class="bi bi-chevron-right ms-1"></i>
                   </button>
                 } @else {
                   <button 
                     type="button" 
-                    class="btn btn-success px-4" 
+                    class="btn btn-success px-3 px-sm-4" 
                     [disabled]="isSubmitting() || isCompleted()" 
                     (click)="confirmSubmit(false)">
                     <span>Finish Exam</span> <i class="bi bi-check-all ms-1"></i>
@@ -186,10 +196,11 @@ import {
           </div>
 
           <!-- Right: Question Palette / Navigator -->
-          <div class="col-12 col-lg-4">
-            <div class="card border-0 shadow-sm sticky-top" style="top: 90px;">
-              <div class="card-header bg-white py-3 border-bottom">
+          <div class="col-12 col-lg-4 order-1 order-lg-2" [class.d-none]="!isMobileNavigatorOpen()" [class.d-lg-block]="true">
+            <div class="card border-0 shadow-sm navigator-sticky">
+              <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
                 <h6 class="fw-bold mb-0">Question Navigator</h6>
+                <button type="button" class="btn-close btn-sm d-lg-none" aria-label="Close Navigator" (click)="isMobileNavigatorOpen.set(false)"></button>
               </div>
               <div class="card-body p-3">
                 <!-- Answered Summary -->
@@ -216,7 +227,7 @@ import {
                       [class.active]="currentQuestionIndex() === idx" 
                       [class.answered]="isQuestionAnswered(q.id)" 
                       [class.unanswered]="!isQuestionAnswered(q.id)" 
-                      (click)="jumpToQuestion(idx)">
+                      (click)="jumpToQuestion(idx); isMobileNavigatorOpen.set(false)">
                       {{ idx + 1 }}
                     </button>
                   }
@@ -251,6 +262,41 @@ import {
     }
   `,
   styles: [`
+    .exam-topbar {
+      top: 56px;
+      z-index: 1020;
+    }
+    .exam-timer {
+      font-size: 0.92rem;
+    }
+    @media (min-width: 576px) {
+      .exam-timer {
+        font-size: 1.15rem;
+      }
+      .submit-exam-btn {
+        font-size: 0.95rem;
+      }
+    }
+    @media (min-width: 992px) {
+      .exam-timer {
+        font-size: 1.25rem;
+      }
+      .navigator-sticky {
+        position: sticky;
+        top: 140px;
+      }
+    }
+    @media (max-width: 575.98px) {
+      .exam-title {
+        font-size: 1rem;
+      }
+      .question-prompt {
+        font-size: 1.05rem;
+      }
+      .palette-grid {
+        grid-template-columns: repeat(6, 1fr) !important;
+      }
+    }
     .timer-badge {
       transition: all 0.3s ease;
     }
@@ -348,6 +394,11 @@ export class QuizPlayComponent implements OnInit, OnDestroy {
   saveStatus = signal<'Saved' | 'Saving...' | 'Unsaved changes'>('Saved');
   tabSwitchCount = signal<number>(0);
   answersVersion = signal<number>(0);
+  isMobileNavigatorOpen = signal<boolean>(false);
+
+  toggleMobileNavigator(): void {
+    this.isMobileNavigatorOpen.update(v => !v);
+  }
   selectedLanguage = signal<'en' | 'hi'>((typeof localStorage !== 'undefined' && localStorage.getItem('pushpak_exam_lang') === 'hi') ? 'hi' : 'en');
 
   setLanguage(lang: 'en' | 'hi'): void {

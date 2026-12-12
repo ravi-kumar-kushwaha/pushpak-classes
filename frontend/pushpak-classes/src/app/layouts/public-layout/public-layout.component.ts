@@ -9,10 +9,10 @@ import { RouterModule, RouterLink, RouterOutlet } from '@angular/router';
   template: `
     <div class="min-vh-100 d-flex flex-column justify-content-between bg-light">
       <!-- Public Header -->
-      <nav class="navbar navbar-expand-lg navbar-dark brand-gradient shadow-sm py-3">
+      <nav class="navbar navbar-expand-lg navbar-dark brand-gradient shadow-sm py-2 py-md-3 px-2 px-sm-0">
         <div class="container">
-          <a class="navbar-brand d-flex align-items-center gap-2 fw-bold fs-4" routerLink="/">
-            <i class="bi bi-mortarboard-fill fs-3 text-warning"></i>
+          <a class="navbar-brand d-flex align-items-center gap-2 fw-bold fs-5 fs-md-4" routerLink="/">
+            <i class="bi bi-mortarboard-fill fs-4 fs-md-3 text-warning"></i>
             <span>PushpakClasses</span>
           </a>
           <span class="navbar-text text-white-50 d-none d-md-inline">
@@ -22,7 +22,7 @@ import { RouterModule, RouterLink, RouterOutlet } from '@angular/router';
       </nav>
 
       <!-- Main Content Container -->
-      <div class="container my-auto py-5">
+      <div class="container my-auto py-3 py-md-5 px-3">
         <div class="row justify-content-center">
           <div class="col-12 col-sm-10 col-md-8 col-lg-5">
             <router-outlet></router-outlet>

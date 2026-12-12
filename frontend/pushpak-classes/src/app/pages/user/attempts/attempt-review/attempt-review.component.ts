@@ -10,9 +10,9 @@ import { AttemptReviewDto, OptionReviewDto } from '../../../../core/models/repor
   standalone: true,
   imports: [CommonModule, RouterModule, RouterLink],
   template: `
-    <div class="container-fluid">
+    <div class="container-fluid px-0 px-sm-2">
       <!-- Title & Back link -->
-      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
         <div>
           <a routerLink="/user/attempts" class="text-decoration-none text-muted small d-inline-flex align-items-center gap-1 mb-1">
             <i class="bi bi-arrow-left"></i> Back to Attempts History
@@ -60,7 +60,7 @@ import { AttemptReviewDto, OptionReviewDto } from '../../../../core/models/repor
       } @else if (review(); as r) {
         <!-- Pending Scoring Notice Banner -->
         @if (isScoringPending()) {
-          <div class="alert alert-info border-0 shadow-sm d-flex align-items-center gap-3 mb-4 p-3 rounded-3" role="alert">
+          <div class="alert alert-info border-0 shadow-sm d-flex flex-wrap align-items-center gap-3 mb-4 p-3 rounded-3" role="alert">
             <div class="spinner-border spinner-border-sm text-primary flex-shrink-0" role="status"></div>
             <div class="flex-grow-1">
               <strong class="d-block mb-1">Result is being calculated...</strong>
@@ -74,7 +74,7 @@ import { AttemptReviewDto, OptionReviewDto } from '../../../../core/models/repor
 
         <!-- Summary Score Banner Card -->
         <div class="card border-0 shadow-sm mb-4">
-          <div class="card-body p-4">
+          <div class="card-body p-3 p-md-4">
             <div class="row align-items-center g-4">
               <!-- Result Icon & Status -->
               <div class="col-12 col-md-4 text-center border-end-md">
@@ -179,22 +179,22 @@ import { AttemptReviewDto, OptionReviewDto } from '../../../../core/models/repor
                 </div>
               </div>
 
-              <div class="card-body p-4">
+              <div class="card-body p-3 p-md-4">
                 <h6 class="fw-semibold text-dark mb-3 lh-base">{{ getQuestionText(q) }}</h6>
 
                 <!-- Options Review -->
                 <div class="d-flex flex-column gap-2">
                   @for (opt of q.options; track opt.optionId) {
                     <div 
-                      class="option-review-card p-3 rounded-3 border d-flex align-items-center justify-content-between"
+                      class="option-review-card p-3 rounded-3 border d-flex flex-wrap align-items-center justify-content-between gap-2"
                       [ngClass]="getOptionClass(opt)">
                       
-                      <div class="d-flex align-items-center gap-3">
-                        <i class="bi fs-5" [ngClass]="getOptionIcon(opt)"></i>
+                      <div class="d-flex align-items-start align-items-sm-center gap-2 gap-sm-3 min-w-0">
+                        <i class="bi fs-5 flex-shrink-0" [ngClass]="getOptionIcon(opt)"></i>
                         <span class="text-dark">{{ getOptionText(opt) }}</span>
                       </div>
 
-                      <div>
+                      <div class="ms-auto">
                         @if (opt.isCorrect && isStudentSelected(opt)) {
                           <span class="badge bg-success">
                             <i class="bi bi-check-lg me-1"></i> Correct Choice

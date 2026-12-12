@@ -13,14 +13,14 @@ import { UserDashboardDto } from '../../../core/models/report.models';
   standalone: true,
   imports: [CommonModule, RouterModule, RouterLink],
   template: `
-    <div class="container-fluid">
+    <div class="container-fluid px-0 px-sm-2">
       <!-- Greeting Header -->
-      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
         <div>
           <h2 class="fw-bold mb-1">Welcome back, {{ authService.currentUser()?.fullName }}!</h2>
           <p class="text-muted mb-0">PushpakClasses Timed Assessment & Quiz Portal</p>
         </div>
-        <a routerLink="/user/quizzes" class="btn btn-primary d-flex align-items-center gap-2 px-3 py-2">
+        <a routerLink="/user/quizzes" class="btn btn-primary d-inline-flex align-items-center gap-2 px-3 py-2">
           <i class="bi bi-play-circle-fill fs-5"></i>
           <span class="fw-semibold">Take a Quiz</span>
         </a>
@@ -97,7 +97,7 @@ import { UserDashboardDto } from '../../../core/models/report.models';
 
       <!-- Recent Attempts Section -->
       <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+        <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
           <h5 class="fw-bold mb-0 d-flex align-items-center gap-2">
             <i class="bi bi-clock-history text-primary"></i>
             <span>Recent Test Attempts</span>

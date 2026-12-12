@@ -34,17 +34,17 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule],
   template: `
-    <div class="container-fluid">
+    <div class="container-fluid px-0 px-sm-2">
       <!-- Title -->
       <div class="mb-4">
         <h2 class="fw-bold mb-1">My Profile</h2>
         <p class="text-muted mb-0">Manage your PushpakClasses account settings and credentials</p>
       </div>
 
-      <div class="row g-4">
+      <div class="row g-3 g-md-4">
         <!-- Left Column: Avatar & Summary Card -->
         <div class="col-lg-4">
-          <div class="card border-0 shadow-sm text-center p-4">
+          <div class="card border-0 shadow-sm text-center p-3 p-md-4">
             <div class="position-relative d-inline-block mx-auto mb-3">
               <div 
                 class="avatar-large rounded-circle border shadow-sm mx-auto d-flex align-items-center justify-content-center bg-primary text-white overflow-hidden" 
@@ -149,7 +149,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
             <div class="card-header bg-white py-3 border-bottom">
               <h5 class="fw-bold mb-0">Personal Information</h5>
             </div>
-            <div class="card-body p-4">
+            <div class="card-body p-3 p-md-4">
               <form [formGroup]="detailsForm" (ngSubmit)="onUpdateDetails()">
                 <!-- Full Name -->
                 <div class="mb-3">
@@ -211,7 +211,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
             <div class="card-header bg-white py-3 border-bottom">
               <h5 class="fw-bold mb-0">Security & Password</h5>
             </div>
-            <div class="card-body p-4">
+            <div class="card-body p-3 p-md-4">
               <form [formGroup]="passwordForm" (ngSubmit)="onChangePassword()">
                 <!-- Current Password -->
                 <div class="mb-3">

@@ -12,7 +12,7 @@ import { UserAttemptHistoryDto } from '../../../core/models/report.models';
   standalone: true,
   imports: [CommonModule, FormsModule, RouterModule, RouterLink],
   template: `
-    <div class="container-fluid">
+    <div class="container-fluid px-0 px-sm-2">
       <!-- Title -->
       <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
         <div>
@@ -23,10 +23,10 @@ import { UserAttemptHistoryDto } from '../../../core/models/report.models';
 
       <!-- Attempts Table Card -->
       <div class="card border-0 shadow-sm">
-        <div class="card-body p-4">
+        <div class="card-body p-3 p-md-4">
           <!-- Search & Controls Toolbar -->
-          <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
-            <div class="input-group" style="max-width: 380px;">
+          <div class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center gap-3 mb-3">
+            <div class="input-group w-100" style="max-width: 380px;">
               <span class="input-group-text bg-white border-end-0">
                 <i class="bi bi-search text-muted"></i>
               </span>
@@ -43,7 +43,7 @@ import { UserAttemptHistoryDto } from '../../../core/models/report.models';
               }
             </div>
 
-            <div class="d-flex align-items-center gap-3">
+            <div class="d-flex flex-wrap align-items-center justify-content-between justify-content-md-end gap-3">
               <div class="d-flex align-items-center gap-2">
                 <label class="text-muted small text-nowrap">Items per page:</label>
                 <select 
@@ -233,10 +233,10 @@ import { UserAttemptHistoryDto } from '../../../core/models/report.models';
           <!-- Pagination Footer -->
           @if (totalCount() > 0) {
             <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center gap-3 pt-3 mt-3 border-top">
-              <span class="text-muted small">
+              <span class="text-muted small text-center text-sm-start">
                 Showing <strong>{{ startItem() }}</strong> to <strong>{{ endItem() }}</strong> of <strong>{{ totalCount() }}</strong> recorded attempts
               </span>
-              <ul class="pagination pagination-sm mb-0">
+              <ul class="pagination pagination-sm flex-wrap justify-content-center mb-0">
                 <!-- First Page -->
                 <li class="page-item" [class.disabled]="pageNumber() <= 1">
                   <button class="page-link" (click)="onPageChange(1)" [disabled]="pageNumber() <= 1" title="First Page">

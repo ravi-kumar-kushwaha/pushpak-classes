@@ -20,7 +20,7 @@ import { FormsModule } from '@angular/forms';
       </div>
 
       <!-- Controls: PageSize selector & Navigation -->
-      <div class="d-flex flex-wrap align-items-center gap-3">
+      <div class="d-flex flex-wrap align-items-center justify-content-center justify-content-md-end gap-2 gap-sm-3">
         <!-- Page size dropdown -->
         <div class="d-flex align-items-center gap-2">
           <label class="text-muted small text-nowrap mb-0" for="paginatorPageSize">Per page:</label>
@@ -38,7 +38,7 @@ import { FormsModule } from '@angular/forms';
 
         <!-- First / Prev / Page Numbers / Next / Last -->
         <nav aria-label="Pagination Navigation">
-          <ul class="pagination pagination-sm mb-0">
+          <ul class="pagination pagination-sm flex-wrap justify-content-center mb-0">
             <!-- First -->
             <li class="page-item" [class.disabled]="disabled || page <= 1">
               <button 

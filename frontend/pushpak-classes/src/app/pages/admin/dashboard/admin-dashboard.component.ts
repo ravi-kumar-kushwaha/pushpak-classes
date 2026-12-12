@@ -10,14 +10,14 @@ import { AdminDashboardDto } from '../../../core/models/admin.models';
   standalone: true,
   imports: [CommonModule, RouterModule, RouterLink],
   template: `
-    <div class="container-fluid">
+    <div class="container-fluid px-0 px-sm-2">
       <!-- Admin Header -->
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
         <div>
           <h2 class="fw-bold mb-1">Administrator Dashboard</h2>
           <p class="text-muted mb-0">PushpakClasses System Overview & Real-Time Analytics</p>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
           <a routerLink="/admin/quizzes" class="btn btn-primary d-flex align-items-center gap-2 shadow-sm">
             <i class="bi bi-journal-plus"></i>
             <span>Manage Quizzes</span>
@@ -116,7 +116,7 @@ import { AdminDashboardDto } from '../../../core/models/admin.models';
 
         <!-- Trend Section -->
         <div class="card border-0 shadow-sm mb-4">
-          <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+          <div class="card-header bg-white border-0 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
             <h5 class="fw-bold mb-0 text-dark">
               <i class="bi bi-graph-up text-primary me-2"></i>Recent Activity Trend
             </h5>
@@ -127,22 +127,22 @@ import { AdminDashboardDto } from '../../../core/models/admin.models';
               <table class="table table-hover align-middle mb-0">
                 <thead class="table-light text-muted small text-uppercase">
                   <tr>
-                    <th class="ps-4">Date (UTC)</th>
+                    <th class="ps-3 ps-md-4">Date (UTC)</th>
                     <th>Attempts</th>
                     <th>Avg Score</th>
-                    <th class="pe-4 text-end">Load Indicator</th>
+                    <th class="pe-3 pe-md-4 text-end">Load Indicator</th>
                   </tr>
                 </thead>
                 <tbody>
                   @for (day of getFilteredTrends(); track day.dateUtc) {
                     <tr>
-                      <td class="ps-4 fw-semibold">{{ day.dateUtc | date:'mediumDate':'UTC' }}</td>
+                      <td class="ps-3 ps-md-4 fw-semibold text-nowrap">{{ day.dateUtc | date:'mediumDate':'UTC' }}</td>
                       <td>
                         <span class="badge bg-primary-subtle text-primary">{{ day.attemptCount | number }} attempts</span>
                       </td>
                       <td>{{ day.averageScore | number:'1.1-2' }}</td>
-                      <td class="pe-4 text-end">
-                        <div class="progress d-inline-flex" style="width: 120px; height: 6px;">
+                      <td class="pe-3 pe-md-4 text-end">
+                        <div class="progress d-inline-flex" style="width: 100px; max-width: 100%; height: 6px;">
                           <div class="progress-bar bg-success" [style.width.%]="getProgressPercent(day.attemptCount)"></div>
                         </div>
                       </td>

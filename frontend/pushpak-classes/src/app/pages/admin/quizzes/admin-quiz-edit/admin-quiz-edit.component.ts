@@ -20,7 +20,7 @@ import {
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterModule, RouterLink],
   template: `
-    <div class="container-fluid">
+    <div class="container-fluid px-0 px-sm-2">
       <!-- Breadcrumb & Header -->
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
         <div>
@@ -36,7 +36,7 @@ import {
             <span class="ms-2">{{ isEditMode() ? 'Edit Quiz & Question Bank' : 'Create New Assessment' }}</span>
           </h2>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
           @if (isEditMode() && quiz()) {
             <button 
               type="button" 
@@ -267,7 +267,7 @@ import {
               </h5>
               <div class="text-muted small">Configure question prompts, choice types, marks, and correct answer keys.</div>
             </div>
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
               @if (quiz()?.isPublished && (quiz()?.attemptCount ?? 0) > 0) {
                 <span class="badge bg-warning-subtle text-warning border px-2 py-1 small">
                   <i class="bi bi-lock-fill me-1"></i>Locked (Quiz has attempts)
@@ -313,7 +313,7 @@ import {
                 @for (q of questions(); track q.id; let idx = $index) {
                   <div class="list-group-item p-3 p-md-4">
                     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
-                      <div class="d-flex align-items-center gap-2">
+                      <div class="d-flex flex-wrap align-items-center gap-2">
                         <span class="badge bg-secondary rounded-pill">#{{ idx + 1 }}</span>
                         <span class="badge" [ngClass]="getTypeBadge(q.type)">{{ getTypeName(q.type) }}</span>
                         <span class="badge bg-light text-dark border">{{ q.marks }} Marks</span>
@@ -475,7 +475,7 @@ import {
                     @if (questionForm.type !== 3 && !isQuizLockedWithAttempts()) {
                       <button 
                         type="button" 
-                        class="btn btn-outline-primary btn-sm" 
+                        class="btn btn-outline-primary btn-sm text-nowrap flex-shrink-0" 
                         (click)="addOption()"
                         [disabled]="questionForm.options.length >= 6">
                         <i class="bi bi-plus me-1"></i> Add Option
@@ -492,53 +492,75 @@ import {
                     }
                   </div>
 
-                  <div class="d-flex flex-column gap-2">
+                  <div class="d-flex flex-column gap-3">
                     @for (opt of questionForm.options; track $index; let idx = $index) {
-                      <div>
-                        <div class="input-group">
-                          <span class="input-group-text bg-light fw-bold">{{ getLetter(idx) }}</span>
-                          <!-- Correct Selector -->
-                          <span class="input-group-text bg-white">
-                            @if (questionForm.type === 1 || questionForm.type === 3) {
-                              <input 
-                                class="form-check-input mt-0" 
-                                type="radio" 
-                                name="singleChoiceKey" 
-                                [checked]="opt.isCorrect"
-                                [disabled]="isQuizLockedWithAttempts()"
-                                (change)="setSingleCorrect(idx)">
-                            } @else {
-                              <input 
-                                class="form-check-input mt-0" 
-                                type="checkbox" 
-                                [disabled]="isQuizLockedWithAttempts()"
-                                [(ngModel)]="opt.isCorrect">
+                      <div class="p-2 p-md-0 border rounded bg-light bg-opacity-50 border-md-0 bg-md-transparent">
+                        <div class="row g-2 align-items-center">
+                          <!-- Letter, Correct Selector & Mobile Delete -->
+                          <div class="col-12 col-md-auto d-flex align-items-center justify-content-between gap-2">
+                            <div class="d-flex align-items-center gap-2">
+                              <span class="badge bg-secondary-subtle text-dark fw-bold px-2 py-2">{{ getLetter(idx) }}</span>
+                              <label class="d-inline-flex align-items-center gap-2 mb-0 cursor-pointer">
+                                @if (questionForm.type === 1 || questionForm.type === 3) {
+                                  <input 
+                                    class="form-check-input mt-0" 
+                                    type="radio" 
+                                    name="singleChoiceKey" 
+                                    [checked]="opt.isCorrect"
+                                    [disabled]="isQuizLockedWithAttempts()"
+                                    (change)="setSingleCorrect(idx)">
+                                } @else {
+                                  <input 
+                                    class="form-check-input mt-0" 
+                                    type="checkbox" 
+                                    [disabled]="isQuizLockedWithAttempts()"
+                                    [(ngModel)]="opt.isCorrect">
+                                }
+                                <span class="small text-muted d-md-none">Correct Answer</span>
+                              </label>
+                            </div>
+                            @if (!isQuizLockedWithAttempts() && questionForm.type !== 3 && questionForm.options.length > 2) {
+                              <button 
+                                type="button" 
+                                class="btn btn-sm btn-outline-danger d-md-none" 
+                                (click)="removeOption(idx)">
+                                <i class="bi bi-trash"></i>
+                              </button>
                             }
-                          </span>
+                          </div>
+
                           <!-- Option Text Input (English) -->
-                          <input 
-                            type="text" 
-                            class="form-control" 
-                            [(ngModel)]="opt.text" 
-                            placeholder="Option text (English)..."
-                            [class.is-invalid]="fieldErrors()['option_' + idx]"
-                            [readonly]="questionForm.type === 3">
-                          <!-- Option Text Input (Hindi) -->
-                          @if (questionForm.type !== 3) {
+                          <div class="col-12 col-md">
                             <input 
                               type="text" 
                               class="form-control" 
-                              [(ngModel)]="opt.textHi" 
-                              placeholder="विकल्प (हिंदी)...">
+                              [(ngModel)]="opt.text" 
+                              placeholder="Option text (English)..."
+                              [class.is-invalid]="fieldErrors()['option_' + idx]"
+                              [readonly]="questionForm.type === 3">
+                          </div>
+
+                          <!-- Option Text Input (Hindi) -->
+                          @if (questionForm.type !== 3) {
+                            <div class="col-12 col-md">
+                              <input 
+                                type="text" 
+                                class="form-control" 
+                                [(ngModel)]="opt.textHi" 
+                                placeholder="विकल्प (हिंदी)...">
+                            </div>
                           }
-                          <!-- Remove button (if > 2 options) -->
+
+                          <!-- Desktop Remove Button (if > 2 options) -->
                           @if (!isQuizLockedWithAttempts() && questionForm.type !== 3 && questionForm.options.length > 2) {
-                            <button 
-                              type="button" 
-                              class="btn btn-outline-danger" 
-                              (click)="removeOption(idx)">
-                              <i class="bi bi-trash"></i>
-                            </button>
+                            <div class="col-md-auto d-none d-md-block">
+                              <button 
+                                type="button" 
+                                class="btn btn-outline-danger" 
+                                (click)="removeOption(idx)">
+                                <i class="bi bi-trash"></i>
+                              </button>
+                            </div>
                           }
                         </div>
                         @if (fieldErrors()['option_' + idx]) {
@@ -576,7 +598,17 @@ import {
         </div>
       }
     </div>
-  `
+  `,
+  styles: [`
+    @media (min-width: 768px) {
+      .border-md-0 {
+        border: 0 !important;
+      }
+      .bg-md-transparent {
+        background-color: transparent !important;
+      }
+    }
+  `]
 })
 export class AdminQuizEditComponent implements OnInit {
   private fb = inject(FormBuilder);

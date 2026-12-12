@@ -33,8 +33,9 @@ import { ToastService } from '../../../core/services/toast.service';
   `,
   styles: [`
     .toast {
-      min-width: 300px;
-      max-width: 420px;
+      min-width: min(280px, calc(100vw - 1.5rem));
+      max-width: min(420px, calc(100vw - 1.5rem));
+      width: 100%;
       animation: fadeIn 0.25s ease-in-out;
     }
     @keyframes fadeIn {

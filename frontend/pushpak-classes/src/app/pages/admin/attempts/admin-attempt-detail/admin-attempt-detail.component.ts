@@ -9,7 +9,7 @@ import { AttemptReviewDto, QuestionReviewDto, OptionReviewDto } from '../../../.
   standalone: true,
   imports: [CommonModule, RouterModule, RouterLink],
   template: `
-    <div class="container-fluid">
+    <div class="container-fluid px-0 px-sm-2">
       <!-- Breadcrumb & Header -->
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
         <div>
@@ -47,7 +47,7 @@ import { AttemptReviewDto, QuestionReviewDto, OptionReviewDto } from '../../../.
       } @else if (review()) {
         <!-- Candidate Summary Card -->
         <div class="card border-0 shadow-sm mb-4">
-          <div class="card-body p-4">
+          <div class="card-body p-3 p-md-4">
             <div class="row g-4 align-items-center">
               <div class="col-12 col-md-4 border-end-md">
                 <div class="text-muted small">Candidate Name & Email</div>
@@ -131,13 +131,13 @@ import { AttemptReviewDto, QuestionReviewDto, OptionReviewDto } from '../../../.
                   <div class="d-flex flex-column gap-2">
                     @for (opt of q.options; track opt.optionId; let optIdx = $index) {
                       <div 
-                        class="p-3 rounded border d-flex align-items-center justify-content-between"
+                        class="p-3 rounded border d-flex flex-wrap align-items-center justify-content-between gap-2"
                         [ngClass]="getOptionClass(opt)">
-                        <div class="d-flex align-items-center gap-2">
+                        <div class="d-flex align-items-start align-items-sm-center gap-2 min-w-0">
                           <span class="fw-bold small">{{ getLetter(optIdx) }}.</span>
                           <span>{{ opt.text }}</span>
                         </div>
-                        <div class="d-flex align-items-center gap-2">
+                        <div class="d-flex align-items-center gap-2 ms-auto">
                           @if (opt.isSelected && opt.isCorrect) {
                             <span class="badge bg-success">
                               <i class="bi bi-check-lg me-1"></i> Correct Selection
@@ -162,7 +162,14 @@ import { AttemptReviewDto, QuestionReviewDto, OptionReviewDto } from '../../../.
         </div>
       }
     </div>
-  `
+  `,
+  styles: [`
+    @media (min-width: 768px) {
+      .border-end-md {
+        border-right: 1px solid #e2e8f0;
+      }
+    }
+  `]
 })
 export class AdminAttemptDetailComponent implements OnInit {
   private route = inject(ActivatedRoute);

@@ -13,7 +13,7 @@ import { PaginatorComponent } from '../../../shared/components/paginator/paginat
   standalone: true,
   imports: [CommonModule, RouterModule, RouterLink, FormsModule, PaginatorComponent],
   template: `
-    <div class="container-fluid">
+    <div class="container-fluid px-0 px-sm-2">
       <!-- Breadcrumb & Header -->
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
         <div>
@@ -73,13 +73,13 @@ import { PaginatorComponent } from '../../../shared/components/paginator/paginat
 
       <!-- Users Table -->
       <div class="card border-0 shadow-sm">
-        <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+        <div class="card-header bg-white border-0 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
           <h5 class="fw-bold mb-0 text-dark">Accounts Directory</h5>
           <span class="badge bg-secondary-subtle text-secondary">{{ totalUsers() | number }} Total Accounts</span>
         </div>
         <div class="card-body p-0">
           @if (error()) {
-            <div class="alert alert-danger m-3 d-flex justify-content-between align-items-center" role="alert">
+            <div class="alert alert-danger m-3 d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
               <div><i class="bi bi-exclamation-triangle-fill me-2"></i>{{ error() }}</div>
               <button class="btn btn-sm btn-outline-danger" (click)="loadUsers()">Retry</button>
             </div>

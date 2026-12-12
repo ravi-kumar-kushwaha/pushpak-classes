@@ -11,33 +11,34 @@ import { TimeService } from '../../core/services/time.service';
   template: `
     <div class="d-flex flex-column min-vh-100">
       <!-- Top Navigation Bar -->
-      <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm px-3">
-        <div class="container-fluid">
+      <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm px-2 px-md-3" style="z-index: 1050;">
+        <div class="container-fluid px-1 px-sm-2 flex-nowrap">
           <button 
-            class="btn btn-outline-light btn-sm me-3 d-lg-none" 
+            class="btn btn-outline-light btn-sm me-2 me-md-3 d-lg-none flex-shrink-0 px-2" 
             type="button" 
+            aria-label="Toggle navigation"
             (click)="toggleSidebar()">
-            <i class="bi bi-list fs-5"></i>
+            <i class="bi fs-5" [ngClass]="isSidebarOpen ? 'bi-x-lg' : 'bi-list'"></i>
           </button>
 
-          <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" routerLink="/user/dashboard">
-            <i class="bi bi-mortarboard-fill text-warning"></i>
-            <span>PushpakClasses</span>
+          <a class="navbar-brand d-flex align-items-center gap-1 gap-sm-2 fw-bold me-1 me-sm-2" routerLink="/user/dashboard">
+            <i class="bi bi-mortarboard-fill text-warning flex-shrink-0"></i>
+            <span class="brand-title">PushpakClasses</span>
           </a>
 
           <!-- Server Authoritative UTC Clock Display -->
-          <div class="ms-auto me-3 d-flex align-items-center text-white-50 small bg-secondary bg-opacity-25 px-3 py-1 rounded-pill">
-            <i class="bi bi-clock-history text-info me-2"></i>
+          <div class="ms-auto me-1 me-sm-2 me-md-3 d-flex align-items-center text-white-50 small bg-secondary bg-opacity-25 px-2 px-md-3 py-1 rounded-pill flex-shrink-0">
+            <i class="bi bi-clock-history text-info me-1 me-sm-2"></i>
             <span class="d-none d-sm-inline me-1">Server UTC:</span>
-            <span class="text-white fw-semibold font-monospace">
+            <span class="text-white fw-semibold font-monospace clock-text">
               {{ timeService.currentTimeUtc() | date:'HH:mm:ss':'UTC' }}
             </span>
           </div>
 
           <!-- User Menu Dropdown -->
-          <div class="dropdown">
+          <div class="dropdown flex-shrink-0">
             <button 
-              class="btn btn-dark dropdown-toggle d-flex align-items-center gap-2 border-0" 
+              class="btn btn-dark dropdown-toggle d-flex align-items-center gap-2 border-0 px-1 px-sm-2" 
               type="button" 
               data-bs-toggle="dropdown" 
               aria-expanded="false">
@@ -63,12 +64,12 @@ import { TimeService } from '../../core/services/time.service';
                 <span class="badge bg-primary-subtle text-primary mt-1">Student</span>
               </li>
               <li>
-                <a class="dropdown-item py-2" routerLink="/user/dashboard">
+                <a class="dropdown-item py-2" routerLink="/user/dashboard" (click)="closeSidebar()">
                   <i class="bi bi-speedometer2 me-2"></i> Dashboard
                 </a>
               </li>
               <li>
-                <a class="dropdown-item py-2" routerLink="/user/profile">
+                <a class="dropdown-item py-2" routerLink="/user/profile" (click)="closeSidebar()">
                   <i class="bi bi-person me-2"></i> My Profile
                 </a>
               </li>
@@ -85,19 +86,28 @@ import { TimeService } from '../../core/services/time.service';
         </div>
       </nav>
 
+      <!-- Mobile Backdrop -->
+      @if (isSidebarOpen) {
+        <div class="sidebar-backdrop d-lg-none" (click)="closeSidebar()"></div>
+      }
+
       <!-- App Body Layout -->
-      <div class="container-fluid flex-grow-1 p-0">
-        <div class="row g-0 h-100">
+      <div class="container-fluid flex-grow-1 p-0 d-flex flex-column">
+        <div class="row g-0 flex-grow-1">
           <!-- Sidebar -->
           <aside 
             class="col-lg-2 bg-white border-end py-3 px-2 sidebar" 
-            [class.d-none]="!isSidebarOpen" 
-            [class.d-lg-block]="true">
+            [class.sidebar-open]="isSidebarOpen">
+            <div class="d-flex d-lg-none justify-content-between align-items-center px-2 pb-2 mb-2 border-bottom">
+              <span class="small fw-semibold text-uppercase text-muted">Navigation</span>
+              <button type="button" class="btn-close btn-sm" aria-label="Close" (click)="closeSidebar()"></button>
+            </div>
             <div class="list-group list-group-flush">
               <a 
                 routerLink="/user/dashboard" 
                 routerLinkActive="active" 
                 [routerLinkActiveOptions]="{ exact: true }"
+                (click)="closeSidebar()"
                 class="list-group-item list-group-item-action d-flex align-items-center gap-2 rounded mb-1 py-2 border-0">
                 <i class="bi bi-speedometer2 fs-5"></i>
                 <span>Dashboard</span>
@@ -105,6 +115,7 @@ import { TimeService } from '../../core/services/time.service';
               <a 
                 routerLink="/user/quizzes" 
                 routerLinkActive="active" 
+                (click)="closeSidebar()"
                 class="list-group-item list-group-item-action d-flex align-items-center gap-2 rounded mb-1 py-2 border-0">
                 <i class="bi bi-journal-check fs-5"></i>
                 <span>Available Quizzes</span>
@@ -112,6 +123,7 @@ import { TimeService } from '../../core/services/time.service';
               <a 
                 routerLink="/user/attempts" 
                 routerLinkActive="active" 
+                (click)="closeSidebar()"
                 class="list-group-item list-group-item-action d-flex align-items-center gap-2 rounded mb-1 py-2 border-0">
                 <i class="bi bi-clock-history fs-5"></i>
                 <span>My Attempts</span>
@@ -119,6 +131,7 @@ import { TimeService } from '../../core/services/time.service';
               <a 
                 routerLink="/user/profile" 
                 routerLinkActive="active" 
+                (click)="closeSidebar()"
                 class="list-group-item list-group-item-action d-flex align-items-center gap-2 rounded mb-1 py-2 border-0">
                 <i class="bi bi-person fs-5"></i>
                 <span>My Profile</span>
@@ -127,7 +140,7 @@ import { TimeService } from '../../core/services/time.service';
           </aside>
 
           <!-- Main Content Area -->
-          <main class="col-lg-10 p-4 bg-light flex-grow-1">
+          <main class="col-12 col-lg-10 p-3 p-md-4 bg-light flex-grow-1 min-w-0">
             <router-outlet></router-outlet>
           </main>
         </div>
@@ -148,8 +161,40 @@ import { TimeService } from '../../core/services/time.service';
       background-color: #2563eb;
       color: #fff;
     }
-    .sidebar {
-      min-height: calc(100vh - 56px);
+    .sidebar-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(15, 23, 42, 0.5);
+      z-index: 1040;
+    }
+    @media (max-width: 991.98px) {
+      .brand-title {
+        font-size: 0.95rem;
+      }
+      .clock-text {
+        font-size: 0.72rem;
+      }
+      .sidebar {
+        position: fixed;
+        top: 56px;
+        left: 0;
+        bottom: 0;
+        width: 260px;
+        max-width: 82vw;
+        z-index: 1045;
+        overflow-y: auto;
+        transform: translateX(-100%);
+        transition: transform 0.25s ease-in-out;
+      }
+      .sidebar.sidebar-open {
+        transform: translateX(0);
+        box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.2);
+      }
+    }
+    @media (min-width: 992px) {
+      .sidebar {
+        min-height: calc(100vh - 56px);
+      }
     }
   `]
 })
@@ -181,7 +226,12 @@ export class UserLayoutComponent {
     this.isSidebarOpen = !this.isSidebarOpen;
   }
 
+  closeSidebar(): void {
+    this.isSidebarOpen = false;
+  }
+
   onLogout(): void {
+    this.closeSidebar();
     this.authService.logout();
   }
 }

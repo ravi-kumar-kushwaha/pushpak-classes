@@ -19,8 +19,8 @@ export interface TableColumn {
     <div class="card shadow-sm border-0">
       <div class="card-body p-3">
         <!-- Top Toolbar: Search & PageSize -->
-        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
-          <div class="input-group" style="max-width: 350px;">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center gap-3 mb-3">
+          <div class="input-group w-100" style="max-width: 350px;">
             <span class="input-group-text bg-white border-end-0">
               <i class="bi bi-search text-muted"></i>
             </span>
@@ -127,7 +127,7 @@ export interface TableColumn {
 
           @if (totalPages > 1) {
             <nav aria-label="Table navigation">
-              <ul class="pagination pagination-sm mb-0">
+              <ul class="pagination pagination-sm flex-wrap justify-content-center mb-0">
                 <li class="page-item" [class.disabled]="pageNumber <= 1">
                   <button class="page-link" (click)="onPageChange(pageNumber - 1)" [disabled]="pageNumber <= 1">
                     <i class="bi bi-chevron-left"></i>

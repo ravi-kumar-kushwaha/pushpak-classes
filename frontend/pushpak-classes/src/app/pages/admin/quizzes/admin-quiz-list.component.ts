@@ -13,7 +13,7 @@ import { PaginatorComponent } from '../../../shared/components/paginator/paginat
   standalone: true,
   imports: [CommonModule, RouterModule, RouterLink, FormsModule, PaginatorComponent],
   template: `
-    <div class="container-fluid">
+    <div class="container-fluid px-0 px-sm-2">
       <!-- Breadcrumb & Header -->
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
         <div>
@@ -25,7 +25,7 @@ import { PaginatorComponent } from '../../../shared/components/paginator/paginat
           </nav>
           <h2 class="fw-bold mb-0">Quiz Management</h2>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
           <a routerLink="/admin/quizzes/new" class="btn btn-primary d-flex align-items-center gap-2 shadow-sm">
             <i class="bi bi-plus-circle"></i>
             <span>Create New Quiz</span>
@@ -78,13 +78,13 @@ import { PaginatorComponent } from '../../../shared/components/paginator/paginat
 
       <!-- Quizzes Table -->
       <div class="card border-0 shadow-sm">
-        <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+        <div class="card-header bg-white border-0 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
           <h5 class="fw-bold mb-0 text-dark">Assessments Bank</h5>
           <span class="badge bg-secondary-subtle text-secondary">{{ totalCount() }} Total Quizzes</span>
         </div>
         <div class="card-body p-0">
           @if (error()) {
-            <div class="alert alert-danger m-3 d-flex justify-content-between align-items-center" role="alert">
+            <div class="alert alert-danger m-3 d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
               <div><i class="bi bi-exclamation-triangle-fill me-2"></i>{{ error() }}</div>
               <button class="btn btn-sm btn-outline-danger" (click)="loadQuizzes()">Retry</button>
             </div>
