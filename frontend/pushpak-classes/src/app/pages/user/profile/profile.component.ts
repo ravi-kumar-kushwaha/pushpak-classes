@@ -2,12 +2,12 @@ import { Component, inject, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { HttpEventType } from '@angular/common/http';
-import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../core/services/auth.service';
 import { ProfileService } from '../../../core/services/profile.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { UserDto } from '../../../core/models/user.models';
+import { extractInitials, resolveBackendAssetUrl } from '../../../core/utils/url.utils';
 
 function passwordPolicyValidator(control: AbstractControl): ValidationErrors | null {
   const value = control.value;
@@ -49,12 +49,12 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
               <div 
                 class="avatar-large rounded-circle border shadow-sm mx-auto d-flex align-items-center justify-content-center bg-primary text-white overflow-hidden" 
                 style="width: 120px; height: 120px;">
-                @if (avatarUrl()) {
+                @if (avatarUrl(); as src) {
                   <img 
-                    [src]="avatarUrl()" 
+                    [src]="src" 
                     alt="Profile Photo" 
                     class="w-100 h-100 object-fit-cover" 
-                    (error)="onAvatarError($event)" />
+                    (error)="onAvatarError(src)" />
                 } @else {
                   <span class="fs-1 fw-bold">{{ userInitials() }}</span>
                 }
@@ -296,19 +296,15 @@ export class ProfileComponent implements OnInit {
   isRemovingPhoto = signal(false);
   isChangingPassword = signal(false);
 
-  userInitials = computed(() => {
-    const name = this.userProfile()?.fullName || 'User';
-    return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
-  });
+  private failedAvatarUrl = signal<string | null>(null);
+
+  userInitials = computed(() => extractInitials(this.userProfile()?.fullName, 'U'));
 
   avatarUrl = computed(() => {
     const preview = this.previewUrl();
     if (preview) return preview;
-    const url = this.userProfile()?.profileImageUrl;
-    if (!url) return null;
-    if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) return url;
-    const backendBase = environment.apiUrl.replace(/\/api$/, '');
-    return `${backendBase}${url.startsWith('/') ? '' : '/'}${url}`;
+    const resolved = resolveBackendAssetUrl(this.userProfile()?.profileImageUrl);
+    return resolved && resolved !== this.failedAvatarUrl() ? resolved : null;
   });
 
   detailsForm: FormGroup = this.fb.group({
@@ -332,7 +328,9 @@ export class ProfileComponent implements OnInit {
   loadProfile(): void {
     this.profileService.getProfile().subscribe({
       next: (profile) => {
+        this.failedAvatarUrl.set(null);
         this.userProfile.set(profile);
+        this.authService.updateCurrentUser(profile);
         this.detailsForm.patchValue({
           fullName: profile.fullName,
           phoneNumber: profile.phoneNumber || ''
@@ -344,10 +342,8 @@ export class ProfileComponent implements OnInit {
     });
   }
 
-  onAvatarError(event: Event): void {
-    const target = event.target as HTMLImageElement;
-    target.onerror = null;
-    target.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 24 24" fill="%236c757d"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>';
+  onAvatarError(failedUrl: string): void {
+    this.failedAvatarUrl.set(failedUrl);
   }
 
   onFileSelected(event: Event): void {
@@ -480,8 +476,8 @@ export class ProfileComponent implements OnInit {
           fullName: updated.fullName,
           phoneNumber: updated.phoneNumber || ''
         });
-        // Update user state in AuthService as well
-        this.authService.currentUser.set(updated);
+        // Update user state and localStorage in AuthService as well
+        this.authService.updateCurrentUser(updated);
         this.toastService.showSuccess('Personal details updated successfully!', 'Saved');
       },
       error: (err) => {

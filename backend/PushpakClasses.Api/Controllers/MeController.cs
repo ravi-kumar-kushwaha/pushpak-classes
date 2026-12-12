@@ -86,6 +86,28 @@ public class MeController : ControllerBase
     }
 
     /// <summary>
+    /// Serves a user's persisted profile photo from SQL Server.
+    /// </summary>
+    [HttpGet("photo/{userId:guid}")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetPhoto(Guid userId, CancellationToken cancellationToken)
+    {
+        var photo = await _userService.GetProfilePhotoAsync(userId, cancellationToken);
+        if (photo == null)
+        {
+            return NotFound();
+        }
+
+        Response.Headers.CacheControl = Request.Query.ContainsKey("v")
+            ? "public, max-age=31536000, immutable"
+            : "no-cache";
+
+        return File(photo.Value.Data, photo.Value.ContentType);
+    }
+
+    /// <summary>
     /// Removes profile image for current user.
     /// </summary>
     [HttpDelete("photo")]

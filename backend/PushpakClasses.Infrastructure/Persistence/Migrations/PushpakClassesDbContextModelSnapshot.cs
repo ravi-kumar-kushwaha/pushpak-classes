@@ -535,6 +535,28 @@ namespace PushpakClasses.Infrastructure.Persistence.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("PushpakClasses.Domain.Entities.UserProfilePhoto", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("UserProfilePhotos", (string)null);
+                });
+
             modelBuilder.Entity("PushpakClasses.Domain.Entities.AttemptAnswer", b =>
                 {
                     b.HasOne("PushpakClasses.Domain.Entities.QuizAttempt", "Attempt")
@@ -699,6 +721,16 @@ namespace PushpakClasses.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("PushpakClasses.Domain.Entities.UserProfilePhoto", b =>
+                {
+                    b.HasOne("PushpakClasses.Domain.Entities.User", "User")
+                        .WithOne("ProfilePhoto")
+                        .HasForeignKey("PushpakClasses.Domain.Entities.UserProfilePhoto", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("PushpakClasses.Domain.Entities.Category", b =>
                 {
                     b.Navigation("Quizzes");
@@ -732,6 +764,8 @@ namespace PushpakClasses.Infrastructure.Persistence.Migrations
                     b.Navigation("CreatedQuizzes");
 
                     b.Navigation("EmailTokens");
+
+                    b.Navigation("ProfilePhoto");
 
                     b.Navigation("QuizAttempts");
 

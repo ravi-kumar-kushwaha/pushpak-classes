@@ -252,4 +252,83 @@ public class UserServiceTests
         var updated = await context.Users.FindAsync(userId);
         updated!.ProfileImageUrl.Should().BeNull();
     }
+
+    [Fact]
+    public async Task UploadProfilePhotoAsync_PersistsPhotoInDatabaseAndServesViaGetProfilePhoto()
+    {
+        // Arrange
+        using var context = CreateDbContext();
+        var userId = Guid.NewGuid();
+        await context.Users.AddAsync(new User
+        {
+            Id = userId,
+            FullName = "Ravi Kumar",
+            Email = "ravi@pushpakclasses.com",
+            Role = UserRole.User,
+            IsActive = true,
+            IsEmailVerified = true
+        });
+        await context.SaveChangesAsync();
+
+        _currentUserMock.Setup(u => u.UserId).Returns(userId);
+        var fileStorage = new LocalFileStorageService(_envMock.Object, NullLogger<LocalFileStorageService>.Instance);
+        var userService = new UserService(context, _currentUserMock.Object, _hasher, fileStorage);
+
+        var bytes = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4 };
+        using var stream = new MemoryStream(bytes);
+
+        // Act
+        var uploadResult = await userService.UploadProfilePhotoAsync(stream, "avatar.jpg", "image/jpeg", bytes.Length);
+
+        // Assert
+        uploadResult.ProfileImageUrl.Should().StartWith($"/api/me/photo/{userId}?v=");
+
+        var savedUser = await context.Users.FindAsync(userId);
+        savedUser!.ProfileImageUrl.Should().Be(uploadResult.ProfileImageUrl);
+
+        var storedPhoto = await userService.GetProfilePhotoAsync(userId);
+        storedPhoto.Should().NotBeNull();
+        storedPhoto!.Value.ContentType.Should().Be("image/jpeg");
+        storedPhoto.Value.Data.Should().Equal(bytes);
+    }
+
+    [Fact]
+    public async Task UploadAndRemoveProfilePhotoAsync_ReplacesThenDeletesDatabasePhotoRow()
+    {
+        // Arrange
+        using var context = CreateDbContext();
+        var userId = Guid.NewGuid();
+        await context.Users.AddAsync(new User
+        {
+            Id = userId,
+            FullName = "Neha Verma",
+            Email = "neha@pushpakclasses.com",
+            Role = UserRole.User,
+            IsActive = true,
+            IsEmailVerified = true
+        });
+        await context.SaveChangesAsync();
+
+        _currentUserMock.Setup(u => u.UserId).Returns(userId);
+        var fileStorage = new LocalFileStorageService(_envMock.Object, NullLogger<LocalFileStorageService>.Instance);
+        var userService = new UserService(context, _currentUserMock.Object, _hasher, fileStorage);
+
+        using var firstStream = new MemoryStream(new byte[] { 1, 2, 3 });
+        await userService.UploadProfilePhotoAsync(firstStream, "first.jpg", "image/jpeg", 3);
+
+        var secondBytes = new byte[] { 0x89, 0x50, 0x4E, 0x47 };
+        using var secondStream = new MemoryStream(secondBytes);
+        await userService.UploadProfilePhotoAsync(secondStream, "second.png", "image/png", secondBytes.Length);
+
+        var replaced = await userService.GetProfilePhotoAsync(userId);
+        replaced!.Value.ContentType.Should().Be("image/png");
+        replaced.Value.Data.Should().Equal(secondBytes);
+
+        // Act
+        await userService.RemoveProfilePhotoAsync();
+
+        // Assert
+        (await userService.GetProfilePhotoAsync(userId)).Should().BeNull();
+        (await context.Users.FindAsync(userId))!.ProfileImageUrl.Should().BeNull();
+    }
 }

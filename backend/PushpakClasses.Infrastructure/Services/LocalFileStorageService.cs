@@ -27,8 +27,7 @@ public class LocalFileStorageService : IFileStorageService
         _logger = logger;
     }
 
-    public async Task<string> SaveProfileImageAsync(
-        Guid userId,
+    public static async Task<(byte[] Data, string ContentType, string Extension)> ValidateAndReadProfileImageAsync(
         Stream fileStream,
         string fileName,
         string contentType,
@@ -55,6 +54,38 @@ public class LocalFileStorageService : IFileStorageService
             throw new AuthException("Invalid MIME type. Only image/jpeg and image/png files are allowed.");
         }
 
+        using var memoryStream = new MemoryStream();
+        await fileStream.CopyToAsync(memoryStream, cancellationToken);
+        var bytes = memoryStream.ToArray();
+
+        if (bytes.Length == 0)
+        {
+            throw new AuthException("Profile photo file cannot be empty.");
+        }
+
+        if (bytes.Length > MaxFileSizeBytes)
+        {
+            throw new AuthException("Profile photo size exceeds maximum allowed limit of 2 MB.");
+        }
+
+        var normalizedExt = extension.ToLowerInvariant();
+        var normalizedContentType = normalizedExt == ".png" ? "image/png" : "image/jpeg";
+        return (bytes, normalizedContentType, normalizedExt);
+    }
+
+    public async Task<string> SaveProfileImageAsync(
+        Guid userId,
+        Stream fileStream,
+        string fileName,
+        string contentType,
+        CancellationToken cancellationToken = default)
+    {
+        var (bytes, _, normalizedExt) = await ValidateAndReadProfileImageAsync(
+            fileStream,
+            fileName,
+            contentType,
+            cancellationToken);
+
         var uploadsFolder = Path.Combine(_environment.ContentRootPath, "uploads", "profiles");
 
         if (!Directory.Exists(uploadsFolder))
@@ -62,13 +93,10 @@ public class LocalFileStorageService : IFileStorageService
             Directory.CreateDirectory(uploadsFolder);
         }
 
-        var uniqueFileName = $"{userId}_{DateTime.UtcNow.Ticks}{extension.ToLowerInvariant()}";
+        var uniqueFileName = $"{userId}_{DateTime.UtcNow.Ticks}{normalizedExt}";
         var fullPath = Path.Combine(uploadsFolder, uniqueFileName);
 
-        using (var destinationStream = new FileStream(fullPath, FileMode.Create, FileAccess.Write, FileShare.None))
-        {
-            await fileStream.CopyToAsync(destinationStream, cancellationToken);
-        }
+        await File.WriteAllBytesAsync(fullPath, bytes, cancellationToken);
 
         _logger.LogInformation("Saved profile photo for User {UserId} at {Path}", userId, fullPath);
 

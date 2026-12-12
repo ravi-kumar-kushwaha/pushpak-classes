@@ -1,8 +1,10 @@
-import { Component, inject } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { ProfileService } from '../../core/services/profile.service';
 import { TimeService } from '../../core/services/time.service';
+import { extractInitials, resolveBackendAssetUrl } from '../../core/utils/url.utils';
 
 @Component({
   selector: 'app-admin-layout',
@@ -45,8 +47,16 @@ import { TimeService } from '../../core/services/time.service';
               type="button" 
               data-bs-toggle="dropdown" 
               aria-expanded="false">
-              <div class="avatar-circle bg-danger text-white fw-bold ring-avatar">
-                A
+              <div class="avatar-circle overflow-hidden bg-danger text-white fw-bold ring-avatar">
+                @if (avatarUrl(); as src) {
+                  <img 
+                    [src]="src" 
+                    alt="Avatar" 
+                    class="w-100 h-100 object-fit-cover" 
+                    (error)="onAvatarError(src)" />
+                } @else {
+                  {{ adminInitials() }}
+                }
               </div>
               <span class="d-none d-md-inline text-white">{{ authService.currentUser()?.fullName }}</span>
             </button>
@@ -246,12 +256,34 @@ import { TimeService } from '../../core/services/time.service';
     }
   `]
 })
-export class AdminLayoutComponent {
+export class AdminLayoutComponent implements OnInit {
   authService = inject(AuthService);
   timeService = inject(TimeService);
+  private profileService = inject(ProfileService);
   private router = inject(Router);
 
   isSidebarOpen = false;
+  private failedAvatarUrl = signal<string | null>(null);
+
+  adminInitials = computed(() => extractInitials(this.authService.currentUser()?.fullName, 'A'));
+
+  avatarUrl = computed(() => {
+    const resolved = resolveBackendAssetUrl(this.authService.currentUser()?.profileImageUrl);
+    return resolved && resolved !== this.failedAvatarUrl() ? resolved : null;
+  });
+
+  ngOnInit(): void {
+    if (this.authService.isAuthenticated()) {
+      this.profileService.getProfile().subscribe({
+        next: (profile) => this.authService.updateCurrentUser(profile),
+        error: () => {}
+      });
+    }
+  }
+
+  onAvatarError(failedUrl: string): void {
+    this.failedAvatarUrl.set(failedUrl);
+  }
 
   toggleSidebar(): void {
     this.isSidebarOpen = !this.isSidebarOpen;

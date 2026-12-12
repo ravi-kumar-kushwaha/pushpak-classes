@@ -20,6 +20,7 @@ public class User : ISoftDeletable
     public bool IsDeleted { get; set; } = false;
 
     // Navigation properties
+    public UserProfilePhoto? ProfilePhoto { get; set; }
     public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
     public ICollection<EmailToken> EmailTokens { get; set; } = new List<EmailToken>();
     public ICollection<QuizAttempt> QuizAttempts { get; set; } = new List<QuizAttempt>();

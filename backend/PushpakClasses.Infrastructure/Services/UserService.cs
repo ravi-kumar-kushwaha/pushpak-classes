@@ -55,17 +55,38 @@ public class UserService : IUserService
         var user = await GetAuthenticatedUserAsync(cancellationToken);
         var oldImageUrl = user.ProfileImageUrl;
 
-        var imageUrl = await _fileStorageService.SaveProfileImageAsync(
-            user.Id,
+        var (bytes, normalizedContentType, _) = await LocalFileStorageService.ValidateAndReadProfileImageAsync(
             fileStream,
             fileName,
             contentType,
             cancellationToken);
 
+        var now = DateTime.UtcNow;
+        var existingPhoto = await _context.UserProfilePhotos
+            .FirstOrDefaultAsync(p => p.UserId == user.Id, cancellationToken);
+
+        if (existingPhoto == null)
+        {
+            await _context.UserProfilePhotos.AddAsync(new UserProfilePhoto
+            {
+                UserId = user.Id,
+                ContentType = normalizedContentType,
+                Data = bytes,
+                UpdatedAtUtc = now
+            }, cancellationToken);
+        }
+        else
+        {
+            existingPhoto.ContentType = normalizedContentType;
+            existingPhoto.Data = bytes;
+            existingPhoto.UpdatedAtUtc = now;
+        }
+
+        var imageUrl = $"/api/me/photo/{user.Id}?v={now.Ticks}";
         user.ProfileImageUrl = imageUrl;
         await _context.SaveChangesAsync(cancellationToken);
 
-        if (!string.IsNullOrWhiteSpace(oldImageUrl) && !string.Equals(oldImageUrl, imageUrl, StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrWhiteSpace(oldImageUrl) && oldImageUrl.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase))
         {
             _fileStorageService.DeleteFile(oldImageUrl);
         }
@@ -77,14 +98,35 @@ public class UserService : IUserService
         };
     }
 
+    public async Task<(byte[] Data, string ContentType)?> GetProfilePhotoAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        var photo = await _context.UserProfilePhotos
+            .AsNoTracking()
+            .Where(p => p.UserId == userId && _context.Users.Any(u => u.Id == userId))
+            .Select(p => new { p.Data, p.ContentType })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return photo == null ? null : (photo.Data, photo.ContentType);
+    }
+
     public async Task RemoveProfilePhotoAsync(CancellationToken cancellationToken = default)
     {
         var user = await GetAuthenticatedUserAsync(cancellationToken);
         var oldImageUrl = user.ProfileImageUrl;
         user.ProfileImageUrl = null;
+
+        var existingPhoto = await _context.UserProfilePhotos
+            .FirstOrDefaultAsync(p => p.UserId == user.Id, cancellationToken);
+        if (existingPhoto != null)
+        {
+            _context.UserProfilePhotos.Remove(existingPhoto);
+        }
+
         await _context.SaveChangesAsync(cancellationToken);
 
-        if (!string.IsNullOrWhiteSpace(oldImageUrl))
+        if (!string.IsNullOrWhiteSpace(oldImageUrl) && oldImageUrl.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase))
         {
             _fileStorageService.DeleteFile(oldImageUrl);
         }

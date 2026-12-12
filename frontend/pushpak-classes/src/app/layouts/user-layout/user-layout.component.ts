@@ -1,8 +1,10 @@
-import { Component, inject } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { ProfileService } from '../../core/services/profile.service';
 import { TimeService } from '../../core/services/time.service';
+import { extractInitials, resolveBackendAssetUrl } from '../../core/utils/url.utils';
 
 @Component({
   selector: 'app-user-layout',
@@ -45,14 +47,14 @@ import { TimeService } from '../../core/services/time.service';
               data-bs-toggle="dropdown" 
               aria-expanded="false">
               <div class="avatar-circle overflow-hidden brand-gradient text-white fw-bold ring-avatar">
-                @if (authService.currentUser()?.profileImageUrl) {
+                @if (avatarUrl(); as src) {
                   <img 
-                    [src]="getAvatarUrl(authService.currentUser()?.profileImageUrl)" 
+                    [src]="src" 
                     alt="Avatar" 
                     class="w-100 h-100 object-fit-cover" 
-                    (error)="onAvatarError($event)" />
+                    (error)="onAvatarError(src)" />
                 } @else {
-                  {{ userInitials }}
+                  {{ userInitials() }}
                 }
               </div>
               <span class="d-none d-md-inline text-white">{{ authService.currentUser()?.fullName }}</span>
@@ -229,28 +231,33 @@ import { TimeService } from '../../core/services/time.service';
     }
   `]
 })
-export class UserLayoutComponent {
+export class UserLayoutComponent implements OnInit {
   authService = inject(AuthService);
   timeService = inject(TimeService);
+  private profileService = inject(ProfileService);
   private router = inject(Router);
 
   isSidebarOpen = false;
+  private failedAvatarUrl = signal<string | null>(null);
 
-  get userInitials(): string {
-    const name = this.authService.currentUser()?.fullName || 'User';
-    return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+  userInitials = computed(() => extractInitials(this.authService.currentUser()?.fullName, 'U'));
+
+  avatarUrl = computed(() => {
+    const resolved = resolveBackendAssetUrl(this.authService.currentUser()?.profileImageUrl);
+    return resolved && resolved !== this.failedAvatarUrl() ? resolved : null;
+  });
+
+  ngOnInit(): void {
+    if (this.authService.isAuthenticated()) {
+      this.profileService.getProfile().subscribe({
+        next: (profile) => this.authService.updateCurrentUser(profile),
+        error: () => {}
+      });
+    }
   }
 
-  getAvatarUrl(url: string | null | undefined): string | null {
-    if (!url) return null;
-    if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) return url;
-    return `http://localhost:5139${url.startsWith('/') ? '' : '/'}${url}`;
-  }
-
-  onAvatarError(event: Event): void {
-    const target = event.target as HTMLImageElement;
-    target.onerror = null;
-    target.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="%23ffffff"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>';
+  onAvatarError(failedUrl: string): void {
+    this.failedAvatarUrl.set(failedUrl);
   }
 
   toggleSidebar(): void {

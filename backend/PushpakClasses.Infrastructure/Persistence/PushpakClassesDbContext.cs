@@ -14,6 +14,7 @@ public class PushpakClassesDbContext : DbContext, IPushpakClassesDbContext
     }
 
     public DbSet<User> Users => Set<User>();
+    public DbSet<UserProfilePhoto> UserProfilePhotos => Set<UserProfilePhoto>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<EmailToken> EmailTokens => Set<EmailToken>();
     public DbSet<Category> Categories => Set<Category>();

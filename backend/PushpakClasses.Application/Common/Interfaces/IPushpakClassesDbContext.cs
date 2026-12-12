@@ -6,6 +6,7 @@ namespace PushpakClasses.Application.Common.Interfaces;
 public interface IPushpakClassesDbContext
 {
     DbSet<User> Users { get; }
+    DbSet<UserProfilePhoto> UserProfilePhotos { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
     DbSet<EmailToken> EmailTokens { get; }
     DbSet<Category> Categories { get; }
