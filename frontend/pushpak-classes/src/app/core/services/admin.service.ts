@@ -134,7 +134,8 @@ export class AdminService {
     pageSize: number = 10,
     search?: string,
     role?: string,
-    isActive?: boolean
+    isActive?: boolean,
+    isApproved?: boolean | null
   ): Observable<PagedResult<AdminUserDto>> {
     let params = new HttpParams()
       .set('pageNumber', pageNumber.toString())
@@ -149,12 +150,19 @@ export class AdminService {
     if (isActive !== undefined && isActive !== null) {
       params = params.set('isActive', isActive.toString());
     }
+    if (isApproved !== undefined && isApproved !== null) {
+      params = params.set('isApproved', isApproved.toString());
+    }
 
     return this.http.get<PagedResult<AdminUserDto>>(`${this.adminUrl}/users`, { params });
   }
 
   toggleUserStatus(userId: string, isActive: boolean): Observable<void> {
     return this.http.patch<void>(`${this.adminUrl}/users/${userId}/status`, { isActive });
+  }
+
+  updateUserApproval(userId: string, isApproved: boolean): Observable<AdminUserDto> {
+    return this.http.patch<AdminUserDto>(`${this.adminUrl}/users/${userId}/approval`, { isApproved });
   }
 
   // --- Attempts ---

@@ -189,6 +189,7 @@ public class UserService : IUserService
             ProfileImageUrl = user.ProfileImageUrl,
             Role = user.Role.ToString(),
             IsActive = user.IsActive,
+            IsApproved = user.IsApproved,
             IsEmailVerified = user.IsEmailVerified,
             CreatedAtUtc = user.CreatedAtUtc
         };

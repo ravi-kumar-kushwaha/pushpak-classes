@@ -63,6 +63,7 @@ public class AuthService : IAuthService
             user.PhoneNumber = request.PhoneNumber?.Trim();
             user.Role = UserRole.User; // Strictly enforced: self-signup is ALWAYS UserRole.User
             user.IsActive = true;
+            user.IsApproved = false;
             user.IsEmailVerified = false;
             user.FailedLoginCount = 0;
             user.CreatedAtUtc = DateTime.UtcNow;
@@ -79,6 +80,7 @@ public class AuthService : IAuthService
                 PhoneNumber = request.PhoneNumber?.Trim(),
                 Role = UserRole.User, // Strictly enforced: self-signup is ALWAYS UserRole.User
                 IsActive = true,
+                IsApproved = false,
                 IsEmailVerified = false,
                 FailedLoginCount = 0,
                 CreatedAtUtc = DateTime.UtcNow,
@@ -118,7 +120,7 @@ public class AuthService : IAuthService
 
         var emailBody = $@"
             <h2>Welcome to PushpakClasses, {user.FullName}!</h2>
-            <p>Thank you for signing up. Please verify your email address by clicking the link below:</p>
+            <p>Thank you for signing up. Please verify your email address by clicking the link below. Once verified, an administrator will approve your account before you can log in:</p>
             <p><a href='{verificationUrl}' style='display:inline-block;padding:10px 20px;background-color:#0d6efd;color:white;text-decoration:none;border-radius:5px;'>Verify Email Address</a></p>
             <p>Or use verification token: <strong>{verifyToken.Token}</strong></p>
             <p>Direct Link: <a href='{verificationUrl}'>{verificationUrl}</a></p>
@@ -126,7 +128,7 @@ public class AuthService : IAuthService
 
         await _emailService.SendEmailAsync(user.Email, "PushpakClasses - Verify Your Email", emailBody, cancellationToken);
 
-        return new AuthMessageResponseDto("Registration successful! Please check your email to verify your account.");
+        return new AuthMessageResponseDto("Registration successful! Please verify your email and wait for administrator approval before logging in.");
     }
 
     public async Task<AuthMessageResponseDto> VerifyEmailAsync(VerifyEmailRequestDto request, CancellationToken cancellationToken = default)
@@ -169,7 +171,11 @@ public class AuthService : IAuthService
 
         await _context.SaveChangesAsync(cancellationToken);
 
-        return new AuthMessageResponseDto("Email verified successfully! You can now log in.");
+        var message = !tokenRecord.User.IsApproved && tokenRecord.User.Role != UserRole.Admin
+            ? "Email verified successfully! Your account is pending administrator approval before you can log in."
+            : "Email verified successfully! You can now log in.";
+
+        return new AuthMessageResponseDto(message);
     }
 
     public async Task<AuthResponseDto> LoginAsync(LoginRequestDto request, CancellationToken cancellationToken = default)
@@ -224,6 +230,11 @@ public class AuthService : IAuthService
         if (!user.IsActive)
         {
             throw new AuthException("Your account is currently disabled. Please contact support.", HttpStatusCode.Forbidden);
+        }
+
+        if (!user.IsApproved && user.Role != UserRole.Admin)
+        {
+            throw new AuthException("Your account is pending administrator approval. Please wait until an administrator approves your account.", HttpStatusCode.Forbidden);
         }
 
         // Reset lockout and failed login count on successful login
@@ -284,6 +295,11 @@ public class AuthService : IAuthService
         if (!tokenRecord.User.IsActive)
         {
             throw new AuthException("Account is currently disabled.", HttpStatusCode.Forbidden);
+        }
+
+        if (!tokenRecord.User.IsApproved && tokenRecord.User.Role != UserRole.Admin)
+        {
+            throw new AuthException("Your account is pending administrator approval.", HttpStatusCode.Forbidden);
         }
 
         // Token rotation: Revoke current refresh token
@@ -448,6 +464,7 @@ public class AuthService : IAuthService
             ProfileImageUrl = user.ProfileImageUrl,
             Role = user.Role.ToString(),
             IsActive = user.IsActive,
+            IsApproved = user.IsApproved,
             IsEmailVerified = user.IsEmailVerified,
             CreatedAtUtc = user.CreatedAtUtc
         };

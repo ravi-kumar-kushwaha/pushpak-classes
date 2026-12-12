@@ -60,6 +60,7 @@ public class DbSeeder
                         PhoneNumber = adminConfig.PhoneNumber,
                         Role = UserRole.Admin,
                         IsActive = true,
+                        IsApproved = true,
                         IsEmailVerified = true,
                         FailedLoginCount = 0,
                         CreatedAtUtc = DateTime.UtcNow,

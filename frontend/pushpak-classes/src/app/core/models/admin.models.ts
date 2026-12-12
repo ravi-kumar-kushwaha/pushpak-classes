@@ -119,6 +119,7 @@ export interface AdminUserDto {
   profileImageUrl?: string;
   role: string;
   isActive: boolean;
+  isApproved: boolean;
   isEmailVerified: boolean;
   createdAtUtc: string;
 }

@@ -50,6 +50,12 @@ public class AdminUserService : IAdminUserService
             query = query.Where(u => u.IsActive == parameters.IsActive.Value);
         }
 
+        // 4. Filter by approval status
+        if (parameters.IsApproved.HasValue)
+        {
+            query = query.Where(u => u.IsApproved == parameters.IsApproved.Value);
+        }
+
         // Total count before pagination
         var totalCount = await query.CountAsync(cancellationToken);
 
@@ -105,6 +111,7 @@ public class AdminUserService : IAdminUserService
             PhoneNumber = request.PhoneNumber?.Trim(),
             Role = request.Role,
             IsActive = request.IsActive,
+            IsApproved = true,
             IsEmailVerified = true,
             FailedLoginCount = 0,
             CreatedAtUtc = DateTime.UtcNow,
@@ -214,6 +221,47 @@ public class AdminUserService : IAdminUserService
         return MapToUserDto(user);
     }
 
+    public async Task<UserDto> UpdateApprovalAsync(Guid id, UpdateUserApprovalRequestDto request, CancellationToken cancellationToken = default)
+    {
+        var currentAdminId = _currentUserService.UserId;
+        if (currentAdminId.HasValue && currentAdminId.Value == id && !request.IsApproved)
+        {
+            throw new AuthException("Administrators cannot revoke their own account approval.", HttpStatusCode.BadRequest);
+        }
+
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
+        if (user == null)
+        {
+            throw new AuthException("User not found.", HttpStatusCode.NotFound);
+        }
+
+        var previousApproval = user.IsApproved;
+        user.IsApproved = request.IsApproved;
+
+        // Revoke active refresh tokens when revoking student approval
+        if (!request.IsApproved)
+        {
+            var activeRefreshTokens = await _context.RefreshTokens
+                .Where(rt => rt.UserId == user.Id && rt.RevokedAtUtc == null)
+                .ToListAsync(cancellationToken);
+
+            foreach (var rt in activeRefreshTokens)
+            {
+                rt.RevokedAtUtc = DateTime.UtcNow;
+            }
+        }
+
+        await WriteAuditLogAsync(
+            action: "AdminUpdateUserApproval",
+            entityId: user.Id,
+            details: new { PreviousApproval = previousApproval, NewApproval = user.IsApproved },
+            cancellationToken);
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return MapToUserDto(user);
+    }
+
     public async Task<UserDto> UpdateRoleAsync(Guid id, UpdateUserRoleRequestDto request, CancellationToken cancellationToken = default)
     {
         // Admin must not be able to demote themselves
@@ -303,6 +351,7 @@ public class AdminUserService : IAdminUserService
             ProfileImageUrl = user.ProfileImageUrl,
             Role = user.Role.ToString(),
             IsActive = user.IsActive,
+            IsApproved = user.IsApproved,
             IsEmailVerified = user.IsEmailVerified,
             CreatedAtUtc = user.CreatedAtUtc
         };

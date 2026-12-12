@@ -156,11 +156,11 @@ export class LoginComponent {
       error: (err) => {
         this.isSubmitting.set(false);
         if (err.status === 423) {
-          this.errorMessage.set('Account is temporarily locked for 15 minutes due to multiple failed login attempts.');
+          this.errorMessage.set(err.error?.detail || 'Account is temporarily locked for 15 minutes due to multiple failed login attempts.');
         } else if (err.status === 401) {
-          this.errorMessage.set('Invalid email or password.');
+          this.errorMessage.set(err.error?.detail || 'Invalid email or password.');
         } else {
-          this.errorMessage.set(err.error?.message || 'Login failed. Please check your credentials.');
+          this.errorMessage.set(err.error?.detail || err.error?.message || 'Login failed. Please check your credentials.');
         }
       }
     });

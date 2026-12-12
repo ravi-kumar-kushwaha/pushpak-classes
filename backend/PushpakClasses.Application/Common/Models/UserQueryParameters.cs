@@ -36,6 +36,7 @@ public class UserQueryParameters
 
     public UserRole? Role { get; set; }
     public bool? IsActive { get; set; }
+    public bool? IsApproved { get; set; }
 
     public string SortBy { get; set; } = "CreatedAtUtc";
     public string SortDirection { get; set; } = "desc"; // "asc" or "desc"

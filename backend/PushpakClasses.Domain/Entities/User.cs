@@ -13,6 +13,7 @@ public class User : ISoftDeletable
     public string? ProfileImageUrl { get; set; }
     public UserRole Role { get; set; } = UserRole.User;
     public bool IsActive { get; set; } = true;
+    public bool IsApproved { get; set; } = true;
     public bool IsEmailVerified { get; set; } = false;
     public int FailedLoginCount { get; set; } = 0;
     public DateTime? LockoutEndUtc { get; set; }

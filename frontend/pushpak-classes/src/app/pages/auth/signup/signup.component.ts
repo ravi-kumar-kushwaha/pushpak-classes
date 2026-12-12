@@ -39,11 +39,15 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
             <div class="d-inline-flex align-items-center justify-content-center bg-success-subtle text-success rounded-circle mb-3" style="width: 64px; height: 64px;">
               <i class="bi bi-envelope-check-fill fs-2"></i>
             </div>
-            <h4 class="fw-bold text-dark">Check Your Email</h4>
-            <p class="text-muted small mb-4">
-              We have sent a verification link to <strong>{{ registeredEmail() }}</strong>. 
-              Please verify your email address to activate your PushpakClasses account.
+            <h4 class="fw-bold text-dark">Registration Submitted</h4>
+            <p class="text-muted small mb-3">
+              We have sent a verification link to <strong>{{ registeredEmail() }}</strong>.
+              Please verify your email address.
             </p>
+            <div class="alert alert-warning bg-warning bg-opacity-10 border border-warning border-opacity-25 text-dark small text-start mb-4">
+              <i class="bi bi-hourglass-split text-warning me-2"></i>
+              <strong>Admin Approval Required:</strong> You will be able to sign in and attempt tests once an administrator approves your account.
+            </div>
             <a routerLink="/auth/login" class="btn btn-primary px-4 py-2">
               Proceed to Login
             </a>

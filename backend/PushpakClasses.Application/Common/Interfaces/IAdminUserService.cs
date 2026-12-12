@@ -12,6 +12,7 @@ public interface IAdminUserService
     Task<UserDto> UpdateUserAsync(Guid id, AdminUpdateUserRequestDto request, CancellationToken cancellationToken = default);
     Task<AuthMessageResponseDto> DeleteUserAsync(Guid id, CancellationToken cancellationToken = default);
     Task<UserDto> UpdateStatusAsync(Guid id, UpdateUserStatusRequestDto request, CancellationToken cancellationToken = default);
+    Task<UserDto> UpdateApprovalAsync(Guid id, UpdateUserApprovalRequestDto request, CancellationToken cancellationToken = default);
     Task<UserDto> UpdateRoleAsync(Guid id, UpdateUserRoleRequestDto request, CancellationToken cancellationToken = default);
     Task<AuthMessageResponseDto> ResetPasswordAsync(Guid id, AdminResetPasswordRequestDto request, CancellationToken cancellationToken = default);
 }

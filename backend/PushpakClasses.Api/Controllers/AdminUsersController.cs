@@ -126,6 +126,29 @@ public class AdminUsersController : ControllerBase
     }
 
     /// <summary>
+    /// Approves or revokes approval for a student account so only approved students can sign in and attempt tests.
+    /// </summary>
+    [HttpPatch("{id:guid}/approval")]
+    [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateApproval(
+        Guid id,
+        [FromBody] UpdateUserApprovalRequestDto request,
+        [FromServices] IValidator<UpdateUserApprovalRequestDto> validator,
+        CancellationToken cancellationToken)
+    {
+        var validationResult = await validator.ValidateAsync(request, cancellationToken);
+        if (!validationResult.IsValid)
+        {
+            throw new ValidationException(validationResult.Errors);
+        }
+
+        var result = await _adminUserService.UpdateApprovalAsync(id, request, cancellationToken);
+        return Ok(result);
+    }
+
+    /// <summary>
     /// Updates a user's role. Administrators cannot revoke their own admin role.
     /// </summary>
     [HttpPatch("{id:guid}/role")]

@@ -8,6 +8,7 @@ export interface UserDto {
   profileImageUrl?: string | null;
   role: UserRole;
   isActive: boolean;
+  isApproved?: boolean;
   isEmailVerified: boolean;
   createdAtUtc: string;
 }

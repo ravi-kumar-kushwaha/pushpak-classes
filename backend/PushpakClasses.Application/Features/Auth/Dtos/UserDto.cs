@@ -9,6 +9,7 @@ public class UserDto
     public string? ProfileImageUrl { get; set; }
     public string Role { get; set; } = string.Empty;
     public bool IsActive { get; set; }
+    public bool IsApproved { get; set; }
     public bool IsEmailVerified { get; set; }
     public DateTime CreatedAtUtc { get; set; }
 }

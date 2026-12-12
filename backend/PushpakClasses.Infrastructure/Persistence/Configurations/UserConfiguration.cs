@@ -37,6 +37,9 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .HasDefaultValue(true)
             .IsRequired();
 
+        builder.Property(u => u.IsApproved)
+            .IsRequired();
+
         builder.Property(u => u.IsEmailVerified)
             .HasDefaultValue(false)
             .IsRequired();

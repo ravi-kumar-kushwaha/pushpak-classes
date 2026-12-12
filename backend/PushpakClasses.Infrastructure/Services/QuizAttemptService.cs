@@ -183,6 +183,25 @@ public class QuizAttemptService : IQuizAttemptService
             throw new AuthException("User must be authenticated.", HttpStatusCode.Unauthorized);
         }
 
+        var userAccess = await _context.Users
+            .AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => new { u.IsActive, u.IsApproved, u.Role })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (userAccess != null)
+        {
+            if (!userAccess.IsActive)
+            {
+                throw new AuthException("Your account is currently disabled.", HttpStatusCode.Forbidden);
+            }
+
+            if (!userAccess.IsApproved && userAccess.Role != UserRole.Admin)
+            {
+                throw new AuthException("Your account is pending administrator approval. You cannot attempt quizzes yet.", HttpStatusCode.Forbidden);
+            }
+        }
+
         var now = DateTime.UtcNow;
 
         // 1. Fast Redis cache for Quiz metadata (eliminates 10k identical DB reads during spike)
@@ -795,6 +814,25 @@ public class QuizAttemptService : IQuizAttemptService
         if (userId == Guid.Empty)
         {
             throw new AuthException("User must be authenticated.", HttpStatusCode.Unauthorized);
+        }
+
+        var userAccess = await _context.Users
+            .AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => new { u.IsActive, u.IsApproved, u.Role })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (userAccess != null)
+        {
+            if (!userAccess.IsActive)
+            {
+                throw new AuthException("Your account is currently disabled.", HttpStatusCode.Forbidden);
+            }
+
+            if (!userAccess.IsApproved && userAccess.Role != UserRole.Admin)
+            {
+                throw new AuthException("Your account is pending administrator approval. You cannot attempt quizzes yet.", HttpStatusCode.Forbidden);
+            }
         }
 
         var quiz = await _context.Quizzes
