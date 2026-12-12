@@ -331,4 +331,40 @@ public class UserServiceTests
         (await userService.GetProfilePhotoAsync(userId)).Should().BeNull();
         (await context.Users.FindAsync(userId))!.ProfileImageUrl.Should().BeNull();
     }
+
+    [Fact]
+    public async Task UpdateCurrentProfileAsync_AsAdmin_UpdatesAdminDetails()
+    {
+        // Arrange
+        using var context = CreateDbContext();
+        var adminId = Guid.NewGuid();
+        await context.Users.AddAsync(new User
+        {
+            Id = adminId,
+            FullName = "System Administrator",
+            Email = "admin@pushpakclasses.com",
+            PhoneNumber = "9000000000",
+            Role = UserRole.Admin,
+            IsActive = true,
+            IsEmailVerified = true
+        });
+        await context.SaveChangesAsync();
+
+        _currentUserMock.Setup(u => u.UserId).Returns(adminId);
+        _currentUserMock.Setup(u => u.Role).Returns("Admin");
+        var fileStorage = new LocalFileStorageService(_envMock.Object, NullLogger<LocalFileStorageService>.Instance);
+        var userService = new UserService(context, _currentUserMock.Object, _hasher, fileStorage);
+
+        // Act
+        var updated = await userService.UpdateCurrentProfileAsync(new UpdateProfileRequestDto
+        {
+            FullName = "Pushpak Chief Admin",
+            PhoneNumber = "+919876543210"
+        });
+
+        // Assert
+        updated.Role.Should().Be("Admin");
+        updated.FullName.Should().Be("Pushpak Chief Admin");
+        updated.PhoneNumber.Should().Be("+919876543210");
+    }
 }

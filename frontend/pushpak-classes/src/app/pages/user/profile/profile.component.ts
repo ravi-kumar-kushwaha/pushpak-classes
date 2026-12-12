@@ -64,8 +64,10 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
             <h5 class="fw-bold mb-1">{{ userProfile()?.fullName }}</h5>
             <p class="text-muted small mb-2">{{ userProfile()?.email }}</p>
             <div>
-              <span class="badge bg-primary-subtle text-primary px-3 py-1">
-                {{ userProfile()?.role || 'Student' }}
+              <span
+                class="badge px-3 py-1"
+                [ngClass]="userProfile()?.role === 'Admin' ? 'bg-danger-subtle text-danger' : 'bg-primary-subtle text-primary'">
+                {{ userProfile()?.role === 'Admin' ? 'Administrator' : (userProfile()?.role || 'Student') }}
               </span>
             </div>
 

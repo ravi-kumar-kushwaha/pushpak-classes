@@ -74,6 +74,11 @@ import { extractInitials, resolveBackendAssetUrl } from '../../core/utils/url.ut
                 </a>
               </li>
               <li>
+                <a class="dropdown-item py-2" routerLink="/admin/profile" (click)="closeSidebar()">
+                  <i class="bi bi-person me-2"></i> My Profile
+                </a>
+              </li>
+              <li>
                 <hr class="dropdown-divider">
               </li>
               <li>
@@ -162,6 +167,14 @@ import { extractInitials, resolveBackendAssetUrl } from '../../core/utils/url.ut
                 class="list-group-item list-group-item-action admin-nav-item d-flex align-items-center gap-2 rounded-3 py-2 px-3 text-white bg-transparent border-0">
                 <i class="bi bi-chat-heart fs-5 text-info"></i>
                 <span>Feedback</span>
+              </a>
+              <a 
+                routerLink="/admin/profile" 
+                routerLinkActive="active" 
+                (click)="closeSidebar()"
+                class="list-group-item list-group-item-action admin-nav-item d-flex align-items-center gap-2 rounded-3 py-2 px-3 text-white bg-transparent border-0">
+                <i class="bi bi-person-circle fs-5 text-light"></i>
+                <span>My Profile</span>
               </a>
             </div>
           </aside>
