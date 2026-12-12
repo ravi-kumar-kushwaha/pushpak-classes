@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { PagedResult } from '../models/api.models';
-import { AttemptReviewDto } from '../models/report.models';
+import { AdminFeedbackSummaryDto, AttemptReviewDto } from '../models/report.models';
 import { ReattemptRequestDto } from '../models/quiz.models';
 import {
   AdminDashboardDto,
@@ -232,5 +232,30 @@ export class AdminService {
       status,
       reviewNotes
     });
+  }
+
+  // --- Post-Exam Candidate Feedback ---
+  getFeedbacks(
+    pageNumber: number = 1,
+    pageSize: number = 10,
+    search?: string,
+    quizId?: string,
+    rating?: number | null
+  ): Observable<AdminFeedbackSummaryDto> {
+    let params = new HttpParams()
+      .set('pageNumber', pageNumber.toString())
+      .set('pageSize', pageSize.toString());
+
+    if (search && search.trim()) {
+      params = params.set('searchQuery', search.trim());
+    }
+    if (quizId) {
+      params = params.set('quizId', quizId);
+    }
+    if (rating && rating >= 1 && rating <= 5) {
+      params = params.set('rating', rating.toString());
+    }
+
+    return this.http.get<AdminFeedbackSummaryDto>(`${this.adminUrl}/feedback`, { params });
   }
 }

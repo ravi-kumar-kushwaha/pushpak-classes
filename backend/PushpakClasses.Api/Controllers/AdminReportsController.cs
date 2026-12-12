@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PushpakClasses.Application.Common.Interfaces;
 using PushpakClasses.Application.Common.Models;
+using PushpakClasses.Application.Features.Attempts.Dtos;
 using PushpakClasses.Application.Features.Reports.Dtos;
 
 namespace PushpakClasses.Api.Controllers;
@@ -88,5 +89,20 @@ public class AdminReportsController : ControllerBase
     {
         var (fileBytes, fileName) = await _reportService.ExportQuizResultsToExcelAsync(id, cancellationToken);
         return File(fileBytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+    }
+
+    /// <summary>
+    /// Gets paginated candidate post-exam feedback entries with average rating summary.
+    /// </summary>
+    [HttpGet("feedback")]
+    [ProducesResponseType(typeof(AdminFeedbackSummaryDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetAdminFeedback(
+        [FromQuery] AdminFeedbackQueryParameters parameters,
+        CancellationToken cancellationToken)
+    {
+        var result = await _reportService.GetAdminFeedbackAsync(parameters, cancellationToken);
+        return Ok(result);
     }
 }

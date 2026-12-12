@@ -17,4 +17,6 @@ public interface IQuizAttemptService
     Task<ReattemptRequestDto> CreateReattemptRequestAsync(Guid quizId, CreateReattemptRequestDto request, CancellationToken cancellationToken = default);
     Task<PagedResult<ReattemptRequestDto>> GetReattemptRequestsAsync(ReattemptRequestQueryParameters parameters, CancellationToken cancellationToken = default);
     Task<ReattemptRequestDto> ReviewReattemptRequestAsync(Guid id, ReviewReattemptRequestDto request, CancellationToken cancellationToken = default);
+    Task<AttemptFeedbackDto> SubmitAttemptFeedbackAsync(Guid attemptId, SubmitAttemptFeedbackRequestDto request, CancellationToken cancellationToken = default);
+    Task<AttemptFeedbackDto> GetAttemptFeedbackAsync(Guid attemptId, CancellationToken cancellationToken = default);
 }

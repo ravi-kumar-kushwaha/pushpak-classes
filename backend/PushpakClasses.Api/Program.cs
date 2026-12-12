@@ -334,6 +334,10 @@ using (var scope = app.Services.CreateScope())
     Log.Information("Starting PushpakClasses API (Hardened for 10,000 concurrent users)...");
     app.Run();
 }
+catch (HostAbortedException)
+{
+    throw;
+}
 catch (Exception ex)
 {
     Log.Fatal(ex, "PushpakClasses API failed to start: {Message}", ex.Message);

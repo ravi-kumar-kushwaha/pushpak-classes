@@ -100,4 +100,56 @@ describe('AttemptService', () => {
     expect(req.request.method).toBe('GET');
     req.flush(mockBlob);
   });
+
+  it('should submit post-test attempt feedback', () => {
+    service.submitFeedback('att-100', {
+      rating: 5,
+      difficulty: 'Balanced',
+      comment: 'Very clear questions'
+    }).subscribe(res => {
+      expect(res.rating).toBe(5);
+      expect(res.difficulty).toBe('Balanced');
+    });
+
+    const req = httpTesting.expectOne(`${environment.apiUrl}/attempts/att-100/feedback`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      rating: 5,
+      difficulty: 'Balanced',
+      comment: 'Very clear questions'
+    });
+    req.flush({
+      id: 'fb-1',
+      attemptId: 'att-100',
+      quizId: 'quiz-1',
+      quizTitle: 'Physics Exam',
+      userId: 'user-1',
+      userFullName: 'Aarav',
+      userEmail: 'aarav@example.com',
+      rating: 5,
+      difficulty: 'Balanced',
+      comment: 'Very clear questions',
+      createdAtUtc: new Date().toISOString()
+    });
+  });
+
+  it('should fetch existing feedback for an attempt', () => {
+    service.getFeedback('att-100').subscribe(res => {
+      expect(res.rating).toBe(4);
+    });
+
+    const req = httpTesting.expectOne(`${environment.apiUrl}/attempts/att-100/feedback`);
+    expect(req.request.method).toBe('GET');
+    req.flush({
+      id: 'fb-1',
+      attemptId: 'att-100',
+      quizId: 'quiz-1',
+      quizTitle: 'Physics Exam',
+      userId: 'user-1',
+      userFullName: 'Aarav',
+      userEmail: 'aarav@example.com',
+      rating: 4,
+      createdAtUtc: new Date().toISOString()
+    });
+  });
 });

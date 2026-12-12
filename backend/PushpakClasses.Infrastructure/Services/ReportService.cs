@@ -257,6 +257,25 @@ public class ReportService : IReportService
 
         var isScoringPending = attempt.Status != QuizAttemptStatus.InProgress && attempt.AttemptAnswers.Count == 0;
 
+        var feedbackEntity = await _context.AttemptFeedbacks
+            .AsNoTracking()
+            .FirstOrDefaultAsync(f => f.AttemptId == attempt.Id, cancellationToken);
+
+        AttemptFeedbackDto? feedbackDto = feedbackEntity == null ? null : new AttemptFeedbackDto
+        {
+            Id = feedbackEntity.Id,
+            AttemptId = feedbackEntity.AttemptId,
+            QuizId = feedbackEntity.QuizId,
+            QuizTitle = attempt.Quiz.Title,
+            UserId = feedbackEntity.UserId,
+            UserFullName = candidateUser?.FullName ?? string.Empty,
+            UserEmail = candidateUser?.Email ?? string.Empty,
+            Rating = feedbackEntity.Rating,
+            Difficulty = feedbackEntity.Difficulty,
+            Comment = feedbackEntity.Comment,
+            CreatedAtUtc = feedbackEntity.CreatedAtUtc
+        };
+
         return new AttemptReviewDto
         {
             AttemptId = attempt.Id,
@@ -274,6 +293,7 @@ public class ReportService : IReportService
             SubmittedAtUtc = attempt.SubmittedAtUtc,
             TabSwitchCount = attempt.TabSwitchCount,
             IsScoringPending = isScoringPending,
+            Feedback = feedbackDto,
             Questions = questionReviews
         };
     }
@@ -591,5 +611,70 @@ public class ReportService : IReportService
         var fileName = $"{sanitizedQuizTitle}_Results_{DateTime.UtcNow:yyyyMMdd}.xlsx";
 
         return (stream.ToArray(), fileName);
+    }
+
+    public async Task<AdminFeedbackSummaryDto> GetAdminFeedbackAsync(AdminFeedbackQueryParameters parameters, CancellationToken cancellationToken = default)
+    {
+        var query = _context.AttemptFeedbacks
+            .AsNoTracking()
+            .Include(f => f.Quiz)
+            .Include(f => f.User)
+            .AsQueryable();
+
+        if (parameters.QuizId.HasValue)
+        {
+            query = query.Where(f => f.QuizId == parameters.QuizId.Value);
+        }
+
+        if (parameters.Rating.HasValue && parameters.Rating.Value >= 1 && parameters.Rating.Value <= 5)
+        {
+            query = query.Where(f => f.Rating == parameters.Rating.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(parameters.SearchQuery))
+        {
+            var search = parameters.SearchQuery.Trim().ToLower();
+            query = query.Where(f =>
+                f.Quiz.Title.ToLower().Contains(search) ||
+                f.User.FullName.ToLower().Contains(search) ||
+                f.User.Email.ToLower().Contains(search) ||
+                (f.Comment != null && f.Comment.ToLower().Contains(search)));
+        }
+
+        var totalResponses = await query.CountAsync(cancellationToken);
+        var averageRating = totalResponses > 0
+            ? Math.Round(await query.AverageAsync(f => (double)f.Rating, cancellationToken), 2)
+            : 0.0;
+        var fiveStarCount = totalResponses > 0
+            ? await query.CountAsync(f => f.Rating == 5, cancellationToken)
+            : 0;
+
+        var items = await query
+            .OrderByDescending(f => f.CreatedAtUtc)
+            .Skip((parameters.PageNumber - 1) * parameters.PageSize)
+            .Take(parameters.PageSize)
+            .Select(f => new AttemptFeedbackDto
+            {
+                Id = f.Id,
+                AttemptId = f.AttemptId,
+                QuizId = f.QuizId,
+                QuizTitle = f.Quiz.Title,
+                UserId = f.UserId,
+                UserFullName = f.User.FullName,
+                UserEmail = f.User.Email,
+                Rating = f.Rating,
+                Difficulty = f.Difficulty,
+                Comment = f.Comment,
+                CreatedAtUtc = f.CreatedAtUtc
+            })
+            .ToListAsync(cancellationToken);
+
+        return new AdminFeedbackSummaryDto
+        {
+            Feedbacks = new PagedResult<AttemptFeedbackDto>(items, totalResponses, parameters.PageNumber, parameters.PageSize),
+            AverageRating = averageRating,
+            TotalResponses = totalResponses,
+            FiveStarCount = fiveStarCount
+        };
     }
 }

@@ -58,6 +58,49 @@ namespace PushpakClasses.Infrastructure.Persistence.Migrations
                     b.ToTable("AttemptAnswers", (string)null);
                 });
 
+            modelBuilder.Entity("PushpakClasses.Domain.Entities.AttemptFeedback", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AttemptId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(1500)
+                        .HasColumnType("nvarchar(1500)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Difficulty")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid>("QuizId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AttemptId")
+                        .IsUnique();
+
+                    b.HasIndex("CreatedAtUtc");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("QuizId", "Rating");
+
+                    b.ToTable("AttemptFeedbacks", (string)null);
+                });
+
             modelBuilder.Entity("PushpakClasses.Domain.Entities.AuditLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -511,6 +554,33 @@ namespace PushpakClasses.Infrastructure.Persistence.Migrations
                     b.Navigation("Question");
                 });
 
+            modelBuilder.Entity("PushpakClasses.Domain.Entities.AttemptFeedback", b =>
+                {
+                    b.HasOne("PushpakClasses.Domain.Entities.QuizAttempt", "Attempt")
+                        .WithOne("Feedback")
+                        .HasForeignKey("PushpakClasses.Domain.Entities.AttemptFeedback", "AttemptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PushpakClasses.Domain.Entities.Quiz", "Quiz")
+                        .WithMany()
+                        .HasForeignKey("QuizId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PushpakClasses.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Attempt");
+
+                    b.Navigation("Quiz");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("PushpakClasses.Domain.Entities.AuditLog", b =>
                 {
                     b.HasOne("PushpakClasses.Domain.Entities.User", "User")
@@ -651,6 +721,8 @@ namespace PushpakClasses.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("PushpakClasses.Domain.Entities.QuizAttempt", b =>
                 {
                     b.Navigation("AttemptAnswers");
+
+                    b.Navigation("Feedback");
                 });
 
             modelBuilder.Entity("PushpakClasses.Domain.Entities.User", b =>

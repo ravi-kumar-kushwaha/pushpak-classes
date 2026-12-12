@@ -120,6 +120,10 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/admin/reattempts/admin-reattempt-list.component').then(m => m.AdminReattemptListComponent)
       },
       {
+        path: 'feedback',
+        loadComponent: () => import('./pages/admin/feedback/admin-feedback-list.component').then(m => m.AdminFeedbackListComponent)
+      },
+      {
         path: '',
         redirectTo: 'dashboard',
         pathMatch: 'full'

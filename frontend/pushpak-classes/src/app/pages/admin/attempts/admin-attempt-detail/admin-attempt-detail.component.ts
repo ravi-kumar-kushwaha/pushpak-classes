@@ -99,6 +99,40 @@ import { AttemptReviewDto, QuestionReviewDto, OptionReviewDto } from '../../../.
           </div>
         </div>
 
+        <!-- Candidate Post-Exam Feedback -->
+        @if (review()!.feedback; as fb) {
+          <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-3 p-sm-4">
+              <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                  <span class="badge rounded-pill bg-primary bg-opacity-10 text-primary px-2 py-1 mb-1">
+                    <i class="bi bi-chat-heart-fill me-1"></i>Candidate Feedback
+                  </span>
+                  <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+                    <div class="d-inline-flex align-items-center gap-1" aria-label="Candidate rating">
+                      @for (star of [1, 2, 3, 4, 5]; track star) {
+                        <i class="bi fs-5" [ngClass]="star <= fb.rating ? 'bi-star-fill text-warning' : 'bi-star text-muted opacity-50'"></i>
+                      }
+                      <span class="ms-1 fw-bold small">{{ fb.rating }}/5</span>
+                    </div>
+                    @if (fb.difficulty) {
+                      <span class="badge rounded-pill bg-light text-dark border px-3 py-1">
+                        Difficulty: {{ fb.difficulty === 'TooHard' ? 'Too Hard' : fb.difficulty }}
+                      </span>
+                    }
+                  </div>
+                </div>
+                <small class="text-muted">{{ fb.createdAtUtc | date:'medium' }}</small>
+              </div>
+              @if (fb.comment) {
+                <p class="mb-0 text-dark bg-light rounded-3 p-3 small fst-italic">"{{ fb.comment }}"</p>
+              } @else {
+                <p class="mb-0 text-muted small">No additional written comment provided.</p>
+              }
+            </div>
+          </div>
+        }
+
         <!-- Question Breakdown Section -->
         <div class="card border-0 shadow-sm">
           <div class="card-header bg-white border-0 py-3">

@@ -22,6 +22,7 @@ public class PushpakClassesDbContext : DbContext, IPushpakClassesDbContext
     public DbSet<Option> Options => Set<Option>();
     public DbSet<QuizAttempt> QuizAttempts => Set<QuizAttempt>();
     public DbSet<AttemptAnswer> AttemptAnswers => Set<AttemptAnswer>();
+    public DbSet<AttemptFeedback> AttemptFeedbacks => Set<AttemptFeedback>();
     public DbSet<ReattemptRequest> ReattemptRequests => Set<ReattemptRequest>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 

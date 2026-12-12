@@ -1030,6 +1030,123 @@ public class QuizAttemptService : IQuizAttemptService
             ReviewNotes = reattempt.ReviewNotes
         };
     }
+
+    public async Task<AttemptFeedbackDto> SubmitAttemptFeedbackAsync(Guid attemptId, SubmitAttemptFeedbackRequestDto request, CancellationToken cancellationToken = default)
+    {
+        var userId = _currentUserService.UserId ?? Guid.Empty;
+
+        var attempt = await _context.QuizAttempts
+            .Include(a => a.Quiz)
+            .Include(a => a.User)
+            .FirstOrDefaultAsync(a => a.Id == attemptId, cancellationToken);
+
+        if (attempt == null)
+        {
+            throw new AuthException("Quiz attempt not found.", HttpStatusCode.NotFound);
+        }
+
+        if (attempt.UserId != userId)
+        {
+            throw new AuthException("You are not authorized to submit feedback for this quiz attempt.", HttpStatusCode.Forbidden);
+        }
+
+        if (attempt.Status == QuizAttemptStatus.InProgress)
+        {
+            throw new AuthException("Feedback can only be submitted after finishing the exam.", HttpStatusCode.BadRequest);
+        }
+
+        var existingFeedback = await _context.AttemptFeedbacks
+            .AsNoTracking()
+            .AnyAsync(f => f.AttemptId == attemptId, cancellationToken);
+
+        if (existingFeedback)
+        {
+            throw new AuthException("Feedback has already been submitted for this attempt.", HttpStatusCode.Conflict);
+        }
+
+        var now = DateTime.UtcNow;
+        var normalizedDifficulty = string.IsNullOrWhiteSpace(request.Difficulty) ? null : request.Difficulty.Trim();
+        var trimmedComment = string.IsNullOrWhiteSpace(request.Comment) ? null : request.Comment.Trim();
+
+        var feedback = new AttemptFeedback
+        {
+            Id = Guid.NewGuid(),
+            AttemptId = attempt.Id,
+            QuizId = attempt.QuizId,
+            UserId = userId,
+            Rating = request.Rating,
+            Difficulty = normalizedDifficulty,
+            Comment = trimmedComment,
+            CreatedAtUtc = now
+        };
+
+        await _context.AttemptFeedbacks.AddAsync(feedback, cancellationToken);
+
+        await _context.AuditLogs.AddAsync(new AuditLog
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            Action = "UserSubmitAttemptFeedback",
+            EntityName = nameof(AttemptFeedback),
+            EntityId = feedback.Id.ToString(),
+            DetailsJson = JsonSerializer.Serialize(new { attempt.Id, attempt.QuizId, feedback.Rating, feedback.Difficulty }),
+            CreatedAtUtc = now
+        }, cancellationToken);
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return new AttemptFeedbackDto
+        {
+            Id = feedback.Id,
+            AttemptId = feedback.AttemptId,
+            QuizId = feedback.QuizId,
+            QuizTitle = attempt.Quiz.Title,
+            UserId = feedback.UserId,
+            UserFullName = attempt.User.FullName,
+            UserEmail = attempt.User.Email,
+            Rating = feedback.Rating,
+            Difficulty = feedback.Difficulty,
+            Comment = feedback.Comment,
+            CreatedAtUtc = feedback.CreatedAtUtc
+        };
+    }
+
+    public async Task<AttemptFeedbackDto> GetAttemptFeedbackAsync(Guid attemptId, CancellationToken cancellationToken = default)
+    {
+        var userId = _currentUserService.UserId ?? Guid.Empty;
+        var isAdmin = string.Equals(_currentUserService.Role, "Admin", StringComparison.OrdinalIgnoreCase);
+
+        var feedback = await _context.AttemptFeedbacks
+            .AsNoTracking()
+            .Include(f => f.Quiz)
+            .Include(f => f.User)
+            .FirstOrDefaultAsync(f => f.AttemptId == attemptId, cancellationToken);
+
+        if (feedback == null)
+        {
+            throw new AuthException("Feedback not found for this attempt.", HttpStatusCode.NotFound);
+        }
+
+        if (feedback.UserId != userId && !isAdmin)
+        {
+            throw new AuthException("You are not authorized to view feedback for this attempt.", HttpStatusCode.Forbidden);
+        }
+
+        return new AttemptFeedbackDto
+        {
+            Id = feedback.Id,
+            AttemptId = feedback.AttemptId,
+            QuizId = feedback.QuizId,
+            QuizTitle = feedback.Quiz.Title,
+            UserId = feedback.UserId,
+            UserFullName = feedback.User.FullName,
+            UserEmail = feedback.User.Email,
+            Rating = feedback.Rating,
+            Difficulty = feedback.Difficulty,
+            Comment = feedback.Comment,
+            CreatedAtUtc = feedback.CreatedAtUtc
+        };
+    }
 }
 
 public class CachedQuestionDto

@@ -1,14 +1,15 @@
 import { Component, inject, OnInit, OnDestroy, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule, RouterLink } from '@angular/router';
 import { AttemptService } from '../../../../core/services/attempt.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { AttemptReviewDto, OptionReviewDto } from '../../../../core/models/report.models';
+import { AttemptFeedbackDto, AttemptReviewDto, FeedbackDifficulty, OptionReviewDto } from '../../../../core/models/report.models';
 
 @Component({
   selector: 'app-attempt-review',
   standalone: true,
-  imports: [CommonModule, RouterModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterModule, RouterLink],
   template: `
     <div class="container-fluid px-0 px-sm-2">
       <!-- Title & Back link -->
@@ -133,6 +134,123 @@ import { AttemptReviewDto, OptionReviewDto } from '../../../../core/models/repor
           </div>
         </div>
 
+        <!-- Post-Test Candidate Feedback Card -->
+        @if (!isScoringPending()) {
+          <div class="card border-0 shadow-sm feedback-card mb-4 overflow-hidden rise-in">
+            <div class="card-body p-3 p-sm-4">
+              @if (activeFeedback(); as fb) {
+                <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
+                  <div>
+                    <div class="d-inline-flex align-items-center gap-2 px-2 py-1 rounded-pill bg-success bg-opacity-10 text-success small fw-semibold mb-2">
+                      <i class="bi bi-check-circle-fill"></i> Feedback Submitted
+                    </div>
+                    <h5 class="fw-bold mb-1">Thank you for sharing your test experience!</h5>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                      <div class="d-inline-flex align-items-center gap-1" aria-label="Submitted rating">
+                        @for (star of starScale; track star) {
+                          <i class="bi fs-5" [ngClass]="star <= fb.rating ? 'bi-star-fill text-warning' : 'bi-star text-muted opacity-50'"></i>
+                        }
+                        <span class="ms-1 fw-bold text-dark small">{{ fb.rating }}/5</span>
+                      </div>
+                      @if (fb.difficulty) {
+                        <span class="badge rounded-pill bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-3 py-1">
+                          Difficulty: {{ formatDifficultyLabel(fb.difficulty) }}
+                        </span>
+                      }
+                    </div>
+                    @if (fb.comment) {
+                      <p class="text-muted small mb-0 mt-2 fst-italic">"{{ fb.comment }}"</p>
+                    }
+                  </div>
+                </div>
+              } @else {
+                <div class="d-flex flex-column flex-lg-row justify-content-between gap-4">
+                  <div class="flex-grow-1">
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                      <span class="badge rounded-pill bg-primary bg-opacity-10 text-primary px-2 py-1">
+                        <i class="bi bi-chat-heart-fill me-1"></i>Quick Feedback
+                      </span>
+                      <span class="small text-muted">Takes 15 seconds</span>
+                    </div>
+                    <h5 class="fw-bold mb-1">How was your experience with this test?</h5>
+                    <p class="text-muted small mb-3">Help our instructors fine-tune question clarity, difficulty, and pacing.</p>
+
+                    <!-- Star Rating -->
+                    <div class="mb-3">
+                      <label class="form-label small fw-semibold text-uppercase text-muted mb-1 d-block">Overall Rating</label>
+                      <div class="d-flex flex-wrap align-items-center gap-2">
+                        <div class="d-inline-flex align-items-center gap-1" (mouseleave)="hoveredRating.set(0)">
+                          @for (star of starScale; track star) {
+                            <button
+                              type="button"
+                              class="btn btn-sm p-1 border-0 bg-transparent star-btn"
+                              [class.star-active]="star <= (hoveredRating() || selectedRating())"
+                              [attr.aria-label]="'Rate ' + star + ' out of 5 stars'"
+                              (mouseenter)="hoveredRating.set(star)"
+                              (click)="selectedRating.set(star)">
+                              <i class="bi fs-3" [ngClass]="star <= (hoveredRating() || selectedRating()) ? 'bi-star-fill text-warning' : 'bi-star text-muted'"></i>
+                            </button>
+                          }
+                        </div>
+                        @if (hoveredRating() || selectedRating()) {
+                          <span class="badge bg-warning bg-opacity-10 text-dark fw-semibold px-2 py-1">
+                            {{ getRatingLabel(hoveredRating() || selectedRating()) }}
+                          </span>
+                        }
+                      </div>
+                    </div>
+
+                    <!-- Perceived Difficulty -->
+                    <div class="mb-3">
+                      <label class="form-label small fw-semibold text-uppercase text-muted mb-1 d-block">Test Difficulty (Optional)</label>
+                      <div class="d-flex flex-wrap gap-2">
+                        @for (opt of difficultyOptions; track opt.value) {
+                          <button
+                            type="button"
+                            class="btn btn-sm rounded-pill px-3 py-1 difficulty-pill"
+                            [ngClass]="selectedDifficulty() === opt.value ? 'btn-primary shadow-sm' : 'btn-outline-secondary'"
+                            (click)="toggleDifficulty(opt.value)">
+                            <i class="bi me-1" [ngClass]="opt.icon"></i>{{ opt.label }}
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Comment & Submit -->
+                  <div class="feedback-comment-col">
+                    <label for="feedbackComment" class="form-label small fw-semibold text-uppercase text-muted mb-1">Suggestions or Comments (Optional)</label>
+                    <textarea
+                      id="feedbackComment"
+                      class="form-control mb-2"
+                      rows="3"
+                      maxlength="1500"
+                      placeholder="Share anything about question quality, explanations, or exam timer..."
+                      [ngModel]="feedbackComment()"
+                      (ngModelChange)="feedbackComment.set($event)"></textarea>
+                    <div class="d-flex justify-content-between align-items-center gap-2">
+                      <small class="text-muted">{{ feedbackComment().length }}/1500</small>
+                      <button
+                        type="button"
+                        class="btn btn-primary px-4 d-inline-flex align-items-center gap-2"
+                        [disabled]="selectedRating() < 1 || isSubmittingFeedback()"
+                        (click)="submitFeedback()">
+                        @if (isSubmittingFeedback()) {
+                          <span class="spinner-border spinner-border-sm" role="status"></span>
+                          <span>Submitting...</span>
+                        } @else {
+                          <i class="bi bi-send-fill"></i>
+                          <span>Submit Feedback</span>
+                        }
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        }
+
         <!-- Question Breakdown Header -->
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <h5 class="fw-bold mb-0 d-flex align-items-center gap-2">
@@ -254,6 +372,32 @@ import { AttemptReviewDto, OptionReviewDto } from '../../../../core/models/repor
     .option-review-card.neutral {
       background-color: #fff;
     }
+    .feedback-card {
+      background: linear-gradient(135deg, rgba(79, 70, 229, 0.04) 0%, rgba(255, 255, 255, 0.98) 55%, rgba(16, 185, 129, 0.04) 100%);
+      border: 1px solid rgba(79, 70, 229, 0.14) !important;
+    }
+    .star-btn {
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+      line-height: 1;
+    }
+    .star-btn:hover, .star-btn.star-active {
+      transform: scale(1.16);
+    }
+    .difficulty-pill {
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .difficulty-pill:hover {
+      transform: translateY(-1px);
+    }
+    .feedback-comment-col {
+      min-width: 0;
+      width: 100%;
+    }
+    @media (min-width: 992px) {
+      .feedback-comment-col {
+        max-width: 420px;
+      }
+    }
   `]
 })
 export class AttemptReviewComponent implements OnInit, OnDestroy {
@@ -267,6 +411,22 @@ export class AttemptReviewComponent implements OnInit, OnDestroy {
   isInProgressError = signal(false);
   isDownloadingCert = signal(false);
   selectedLanguage = signal<'en' | 'hi'>((typeof localStorage !== 'undefined' && localStorage.getItem('pushpak_exam_lang') === 'hi') ? 'hi' : 'en');
+
+  // Post-test feedback state
+  readonly starScale = [1, 2, 3, 4, 5];
+  readonly difficultyOptions: { value: FeedbackDifficulty; label: string; icon: string }[] = [
+    { value: 'Easy', label: 'Easy', icon: 'bi-emoji-smile' },
+    { value: 'Balanced', label: 'Balanced', icon: 'bi-sliders' },
+    { value: 'Challenging', label: 'Challenging', icon: 'bi-lightning-charge' },
+    { value: 'TooHard', label: 'Too Hard', icon: 'bi-exclamation-diamond' }
+  ];
+  selectedRating = signal(0);
+  hoveredRating = signal(0);
+  selectedDifficulty = signal<FeedbackDifficulty | null>(null);
+  feedbackComment = signal('');
+  isSubmittingFeedback = signal(false);
+  submittedFeedback = signal<AttemptFeedbackDto | null>(null);
+  activeFeedback = computed(() => this.submittedFeedback() ?? this.review()?.feedback ?? null);
 
   setLanguage(lang: 'en' | 'hi'): void {
     this.selectedLanguage.set(lang);
@@ -400,6 +560,46 @@ export class AttemptReviewComponent implements OnInit, OnDestroy {
       error: () => {
         this.isDownloadingCert.set(false);
         this.toastService.showError('Unable to download certificate.', 'Error');
+      }
+    });
+  }
+
+  toggleDifficulty(level: FeedbackDifficulty): void {
+    this.selectedDifficulty.set(this.selectedDifficulty() === level ? null : level);
+  }
+
+  formatDifficultyLabel(level?: string | null): string {
+    return level === 'TooHard' ? 'Too Hard' : (level || '');
+  }
+
+  getRatingLabel(rating: number): string {
+    const labels: Record<number, string> = {
+      1: 'Needs Work',
+      2: 'Fair',
+      3: 'Good',
+      4: 'Great',
+      5: 'Excellent!'
+    };
+    return labels[rating] || '';
+  }
+
+  submitFeedback(): void {
+    if (this.selectedRating() < 1 || this.isSubmittingFeedback() || this.activeFeedback()) return;
+
+    this.isSubmittingFeedback.set(true);
+    this.attemptService.submitFeedback(this.attemptId, {
+      rating: this.selectedRating(),
+      difficulty: this.selectedDifficulty(),
+      comment: this.feedbackComment().trim() || null
+    }).subscribe({
+      next: (fb) => {
+        this.isSubmittingFeedback.set(false);
+        this.submittedFeedback.set(fb);
+        this.toastService.showSuccess('Thank you! Your feedback has been saved.', 'Feedback Submitted');
+      },
+      error: (err) => {
+        this.isSubmittingFeedback.set(false);
+        this.toastService.showError(err.error?.message || 'Unable to submit feedback right now.', 'Submission Failed');
       }
     });
   }

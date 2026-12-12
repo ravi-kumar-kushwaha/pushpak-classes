@@ -14,6 +14,7 @@ public interface IPushpakClassesDbContext
     DbSet<Option> Options { get; }
     DbSet<QuizAttempt> QuizAttempts { get; }
     DbSet<AttemptAnswer> AttemptAnswers { get; }
+    DbSet<AttemptFeedback> AttemptFeedbacks { get; }
     DbSet<ReattemptRequest> ReattemptRequests { get; }
     DbSet<AuditLog> AuditLogs { get; }
 

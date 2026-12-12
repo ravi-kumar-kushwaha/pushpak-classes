@@ -1,3 +1,5 @@
+using PushpakClasses.Application.Features.Attempts.Dtos;
+
 namespace PushpakClasses.Application.Features.Reports.Dtos;
 
 public class AttemptReviewDto
@@ -17,5 +19,6 @@ public class AttemptReviewDto
     public DateTime? SubmittedAtUtc { get; set; }
     public int TabSwitchCount { get; set; }
     public bool IsScoringPending { get; set; }
+    public AttemptFeedbackDto? Feedback { get; set; }
     public List<QuestionReviewDto> Questions { get; set; } = new();
 }

@@ -8,7 +8,7 @@ import {
   SubmitAttemptResponseDto,
   TabSwitchResponseDto
 } from '../models/attempt.models';
-import { AttemptReviewDto } from '../models/report.models';
+import { AttemptFeedbackDto, AttemptReviewDto, SubmitAttemptFeedbackRequestDto } from '../models/report.models';
 import { AuthMessageResponseDto } from '../models/auth.models';
 
 @Injectable({
@@ -47,5 +47,13 @@ export class AttemptService {
     return this.http.get(`${this.apiUrl}/${attemptId}/certificate`, {
       responseType: 'blob'
     });
+  }
+
+  submitFeedback(attemptId: string, request: SubmitAttemptFeedbackRequestDto): Observable<AttemptFeedbackDto> {
+    return this.http.post<AttemptFeedbackDto>(`${this.apiUrl}/${attemptId}/feedback`, request);
+  }
+
+  getFeedback(attemptId: string): Observable<AttemptFeedbackDto> {
+    return this.http.get<AttemptFeedbackDto>(`${this.apiUrl}/${attemptId}/feedback`);
   }
 }

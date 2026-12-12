@@ -153,4 +153,46 @@ public class AttemptsController : ControllerBase
         var (fileBytes, fileName) = await _pdfCertificateService.GenerateCertificateAsync(id, cancellationToken);
         return File(fileBytes, "application/pdf", fileName);
     }
+
+    /// <summary>
+    /// Submits post-exam candidate feedback (1-5 star rating, difficulty, optional comment) for a submitted attempt.
+    /// </summary>
+    [HttpPost("{id:guid}/feedback")]
+    [ProducesResponseType(typeof(AttemptFeedbackDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> SubmitAttemptFeedback(
+        Guid id,
+        [FromBody] SubmitAttemptFeedbackRequestDto request,
+        [FromServices] IValidator<SubmitAttemptFeedbackRequestDto> validator,
+        CancellationToken cancellationToken)
+    {
+        var validationResult = await validator.ValidateAsync(request, cancellationToken);
+        if (!validationResult.IsValid)
+        {
+            throw new ValidationException(validationResult.Errors);
+        }
+
+        var result = await _quizAttemptService.SubmitAttemptFeedbackAsync(id, request, cancellationToken);
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Gets submitted feedback for an attempt (owner or Admin).
+    /// </summary>
+    [HttpGet("{id:guid}/feedback")]
+    [ProducesResponseType(typeof(AttemptFeedbackDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetAttemptFeedback(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var result = await _quizAttemptService.GetAttemptFeedbackAsync(id, cancellationToken);
+        return Ok(result);
+    }
 }

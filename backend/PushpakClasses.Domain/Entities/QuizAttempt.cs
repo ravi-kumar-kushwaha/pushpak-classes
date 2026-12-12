@@ -22,4 +22,5 @@ public class QuizAttempt
 
     // Navigation properties
     public ICollection<AttemptAnswer> AttemptAnswers { get; set; } = new List<AttemptAnswer>();
+    public AttemptFeedback? Feedback { get; set; }
 }
