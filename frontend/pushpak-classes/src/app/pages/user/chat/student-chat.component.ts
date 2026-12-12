@@ -1,12 +1,13 @@
 import { Component, OnDestroy, OnInit, ViewChild, ElementRef, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { HttpEventType } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { ChatService } from '../../../core/services/chat.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
-import { ChatConversationDto, ChatMessageDto, ChatPeerDto } from '../../../core/models/chat.models';
+import { ChatAttachmentDto, ChatConversationDto, ChatMessageDto, ChatPeerDto } from '../../../core/models/chat.models';
 import { extractInitials, resolveBackendAssetUrl } from '../../../core/utils/url.utils';
 
 @Component({
@@ -189,7 +190,59 @@ import { extractInitials, resolveBackendAssetUrl } from '../../../core/utils/url
                         </small>
                       }
                       <div class="message-bubble px-3 py-2 shadow-xs" [ngClass]="isOwnMessage(msg) ? 'bubble-own' : 'bubble-peer'">
-                        <div class="text-break" style="white-space: pre-wrap;">{{ msg.content }}</div>
+                        @if (msg.attachments?.length) {
+                          <div class="d-flex flex-column gap-2 mb-1">
+                            @for (att of msg.attachments; track att.id) {
+                              @if (att.kind === 'Image') {
+                                <div class="chat-img-wrap rounded-3 overflow-hidden position-relative">
+                                  @if (imagePreviewUrls()[att.id]; as imgSrc) {
+                                    <img
+                                      [src]="imgSrc"
+                                      [alt]="att.fileName"
+                                      class="img-fluid chat-preview-img cursor-pointer"
+                                      (click)="openImageLightbox(att, imgSrc)" />
+                                  } @else {
+                                    <div class="p-3 text-center small opacity-75">
+                                      <span class="spinner-border spinner-border-sm me-1"></span> Loading image...
+                                    </div>
+                                  }
+                                </div>
+                              } @else {
+                                <div
+                                  class="attachment-chip rounded-3 p-2 d-flex align-items-center justify-content-between gap-2"
+                                  [ngClass]="isOwnMessage(msg) ? 'chip-own' : 'chip-peer'">
+                                  <div class="d-flex align-items-center gap-2 min-w-0">
+                                    <i class="bi fs-4 flex-shrink-0" [ngClass]="att.kind === 'FolderArchive' ? 'bi-folder-fill text-warning' : 'bi-file-earmark-arrow-down-fill'"></i>
+                                    <div class="min-w-0">
+                                      <div class="fw-semibold small text-truncate">{{ att.fileName }}</div>
+                                      <div style="font-size: 0.72rem; opacity: 0.85;">
+                                        @if (att.kind === 'FolderArchive') {
+                                          <span>{{ att.itemCount }} files &bull; </span>
+                                        }
+                                        <span>{{ formatBytes(att.sizeBytes) }}</span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    class="btn btn-sm flex-shrink-0"
+                                    [ngClass]="isOwnMessage(msg) ? 'btn-light text-primary' : 'btn-outline-primary'"
+                                    [disabled]="downloadingId() === att.id"
+                                    (click)="downloadAttachment(att)">
+                                    @if (downloadingId() === att.id) {
+                                      <span class="spinner-border spinner-border-sm"></span>
+                                    } @else {
+                                      <i class="bi bi-download"></i>
+                                    }
+                                  </button>
+                                </div>
+                              }
+                            }
+                          </div>
+                        }
+                        @if (msg.content) {
+                          <div class="text-break" style="white-space: pre-wrap;">{{ msg.content }}</div>
+                        }
                         <div class="text-end mt-1" style="font-size: 0.68rem; opacity: 0.75;">
                           {{ msg.sentAtUtc | date:'shortTime' }}
                         </div>
@@ -199,28 +252,75 @@ import { extractInitials, resolveBackendAssetUrl } from '../../../core/utils/url
                 }
               </div>
 
+              <!-- Staged Attachment Banner + Upload Progress -->
+              @if (stagedFiles().length > 0) {
+                <div class="px-3 py-2 border-top bg-light d-flex flex-wrap align-items-center justify-content-between gap-2">
+                  <div class="d-flex align-items-center gap-2 min-w-0">
+                    <i class="bi fs-5 text-primary" [ngClass]="stagedAsFolder() ? 'bi-folder-fill text-warning' : 'bi-paperclip'"></i>
+                    <div class="min-w-0 small">
+                      <span class="fw-semibold text-dark text-truncate d-block">
+                        @if (stagedAsFolder()) {
+                          Folder: {{ stagedFolderName() }} ({{ stagedFiles().length }} files)
+                        } @else if (stagedFiles().length === 1) {
+                          {{ stagedFiles()[0].name }}
+                        } @else {
+                          {{ stagedFiles().length }} files selected
+                        }
+                      </span>
+                      <span class="text-muted">{{ formatBytes(stagedTotalBytes()) }}</span>
+                    </div>
+                  </div>
+                  <div class="d-flex align-items-center gap-2">
+                    @if (uploadProgress() !== null) {
+                      <span class="badge bg-primary">{{ uploadProgress() }}%</span>
+                    }
+                    <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" [disabled]="isSending()" (click)="clearStagedFiles()">
+                      <i class="bi bi-x-lg"></i>
+                    </button>
+                  </div>
+                </div>
+              }
+
+              <!-- Hidden File/Image/Folder Inputs -->
+              <input #imageInput type="file" accept="image/*" multiple class="d-none" (change)="onImagesSelected($event)" />
+              <input #fileInput type="file" multiple class="d-none" (change)="onFilesSelected($event)" />
+              <input #folderInput type="file" webkitdirectory directory multiple class="d-none" (change)="onFolderSelected($event)" />
+
               <!-- Message Composer -->
-              <form class="p-2 p-sm-3 border-top bg-white d-flex align-items-end gap-2" (ngSubmit)="onSendMessage()">
-                <textarea
-                  rows="1"
-                  maxlength="2000"
-                  class="form-control flex-grow-1"
-                  placeholder="Write a message..."
-                  [ngModel]="draftMessage()"
-                  (ngModelChange)="onDraftChange($event)"
-                  (keydown)="onComposerKeydown($event)"
-                  name="draftMessage"></textarea>
-                <button
-                  type="submit"
-                  class="btn btn-primary px-3 d-inline-flex align-items-center gap-1 flex-shrink-0"
-                  [disabled]="!draftMessage().trim() || isSending()">
-                  @if (isSending()) {
-                    <span class="spinner-border spinner-border-sm" role="status"></span>
-                  } @else {
-                    <i class="bi bi-send-fill"></i>
-                    <span class="d-none d-sm-inline">Send</span>
-                  }
-                </button>
+              <form class="p-2 p-sm-3 border-top bg-white" (ngSubmit)="onSendMessage()">
+                <div class="d-flex align-items-end gap-2">
+                  <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                    <button type="button" class="btn btn-outline-secondary btn-sm px-2" title="Share Images" [disabled]="isSending()" (click)="imageInput.click()">
+                      <i class="bi bi-image"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm px-2" title="Share Files" [disabled]="isSending()" (click)="fileInput.click()">
+                      <i class="bi bi-paperclip"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm px-2" title="Share Folder" [disabled]="isSending()" (click)="folderInput.click()">
+                      <i class="bi bi-folder2-open"></i>
+                    </button>
+                  </div>
+                  <textarea
+                    rows="1"
+                    maxlength="2000"
+                    class="form-control flex-grow-1"
+                    [placeholder]="stagedFiles().length ? 'Add an optional caption...' : 'Write a message...'"
+                    [ngModel]="draftMessage()"
+                    (ngModelChange)="onDraftChange($event)"
+                    (keydown)="onComposerKeydown($event)"
+                    name="draftMessage"></textarea>
+                  <button
+                    type="submit"
+                    class="btn btn-primary px-3 d-inline-flex align-items-center gap-1 flex-shrink-0"
+                    [disabled]="(!draftMessage().trim() && stagedFiles().length === 0) || isSending()">
+                    @if (isSending()) {
+                      <span class="spinner-border spinner-border-sm" role="status"></span>
+                    } @else {
+                      <i class="bi bi-send-fill"></i>
+                      <span class="d-none d-sm-inline">Send</span>
+                    }
+                  </button>
+                </div>
               </form>
             } @else {
               <!-- Empty Desktop Thread Prompt -->
@@ -239,6 +339,26 @@ import { extractInitials, resolveBackendAssetUrl } from '../../../core/utils/url
           </div>
         </div>
       </div>
+
+      <!-- Image Lightbox Modal -->
+      @if (lightboxImage(); as lb) {
+        <div class="chat-modal-backdrop" (click)="lightboxImage.set(null)">
+          <div class="card border-0 shadow-lg overflow-hidden" style="max-width: 90vw; max-height: 90vh;" (click)="$event.stopPropagation()">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center gap-3 py-2 px-3">
+              <span class="fw-semibold small text-truncate">{{ lb.att.fileName }}</span>
+              <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-sm btn-outline-primary" (click)="downloadAttachment(lb.att)">
+                  <i class="bi bi-download me-1"></i>Download
+                </button>
+                <button type="button" class="btn-close" aria-label="Close" (click)="lightboxImage.set(null)"></button>
+              </div>
+            </div>
+            <div class="bg-dark d-flex align-items-center justify-content-center p-2" style="max-height: 80vh;">
+              <img [src]="lb.src" [alt]="lb.att.fileName" class="img-fluid" style="max-height: 76vh; object-fit: contain;" />
+            </div>
+          </div>
+        </div>
+      }
 
       <!-- Direct Chat Peer Picker Modal -->
       @if (modalMode() === 'direct') {
@@ -473,6 +593,23 @@ import { extractInitials, resolveBackendAssetUrl } from '../../../core/utils/url
     .cursor-pointer {
       cursor: pointer;
     }
+    .chat-preview-img {
+      max-height: 220px;
+      width: auto;
+      object-fit: cover;
+      display: block;
+    }
+    .attachment-chip {
+      min-width: 210px;
+    }
+    .chip-own {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+    .chip-peer {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
     @media (max-width: 767.98px) {
       .chat-shell {
         height: calc(100dvh - 220px);
@@ -512,6 +649,16 @@ export class StudentChatComponent implements OnInit, OnDestroy {
   selectedPeerIds = signal<string[]>([]);
   draftMessage = signal('');
   typingLabel = signal<string | null>(null);
+  stagedFiles = signal<File[]>([]);
+  stagedRelativePaths = signal<string[]>([]);
+  stagedAsFolder = signal(false);
+  stagedFolderName = signal('');
+  uploadProgress = signal<number | null>(null);
+  downloadingId = signal<string | null>(null);
+  imagePreviewUrls = signal<Record<string, string>>({});
+  lightboxImage = signal<{ att: ChatAttachmentDto; src: string } | null>(null);
+
+  stagedTotalBytes = computed(() => this.stagedFiles().reduce((sum, f) => sum + f.size, 0));
 
   filteredConversations = computed(() => {
     const term = this.conversationFilter().trim().toLowerCase();
@@ -565,6 +712,7 @@ export class StudentChatComponent implements OnInit, OnDestroy {
     this.subs.forEach(s => s.unsubscribe());
     clearTimeout(this.typingTimeout);
     clearInterval(this.fallbackPollTimer);
+    Object.values(this.imagePreviewUrls()).forEach(url => URL.revokeObjectURL(url));
     this.chatService.disconnectRealtime();
   }
 
@@ -600,6 +748,7 @@ export class StudentChatComponent implements OnInit, OnDestroy {
     this.chatService.getMessages(conversationId).subscribe({
       next: (msgs) => {
         this.messages.set(msgs);
+        this.preloadMessageImages(msgs);
         this.isLoadingMessages.set(false);
         this.scrollToBottomSoon();
       },
@@ -629,9 +778,40 @@ export class StudentChatComponent implements OnInit, OnDestroy {
   onSendMessage(): void {
     const conv = this.activeConversation();
     const content = this.draftMessage().trim();
-    if (!conv || !content || this.isSending()) return;
+    const files = this.stagedFiles();
+    if (!conv || (!content && files.length === 0) || this.isSending()) return;
 
     this.isSending.set(true);
+    if (files.length > 0) {
+      this.uploadProgress.set(0);
+      this.chatService.sendAttachments(
+        conv.id,
+        files,
+        this.stagedRelativePaths(),
+        content || undefined,
+        this.stagedAsFolder(),
+        this.stagedFolderName() || undefined
+      ).subscribe({
+        next: (event) => {
+          if (event.type === HttpEventType.UploadProgress && event.total) {
+            this.uploadProgress.set(Math.round((100 * event.loaded) / event.total));
+          } else if (event.type === HttpEventType.Response && event.body) {
+            this.isSending.set(false);
+            this.uploadProgress.set(null);
+            this.draftMessage.set('');
+            this.clearStagedFiles();
+            this.handleIncomingMessage(event.body);
+          }
+        },
+        error: (err) => {
+          this.isSending.set(false);
+          this.uploadProgress.set(null);
+          this.toastService.showError(err.error?.detail || err.error?.message || 'Unable to upload attachment.', 'Upload Failed');
+        }
+      });
+      return;
+    }
+
     this.chatService.sendMessage(conv.id, content).subscribe({
       next: (sent) => {
         this.isSending.set(false);
@@ -645,7 +825,102 @@ export class StudentChatComponent implements OnInit, OnDestroy {
     });
   }
 
+  onImagesSelected(event: Event): void {
+    this.stageSelection(event, false);
+  }
+
+  onFilesSelected(event: Event): void {
+    this.stageSelection(event, false);
+  }
+
+  onFolderSelected(event: Event): void {
+    this.stageSelection(event, true);
+  }
+
+  private stageSelection(event: Event, asFolder: boolean): void {
+    const input = event.target as HTMLInputElement;
+    if (!input.files || input.files.length === 0) return;
+
+    const picked = Array.from(input.files);
+    input.value = '';
+
+    const totalSize = picked.reduce((sum, f) => sum + f.size, 0);
+    if (totalSize > 15 * 1024 * 1024) {
+      this.toastService.showError('Total selected upload size exceeds the 15 MB limit.', 'Too Large');
+      return;
+    }
+
+    const relPaths = picked.map(f => (f as any).webkitRelativePath || f.name);
+    let folderName = '';
+    if (asFolder && relPaths[0]?.includes('/')) {
+      folderName = relPaths[0].split('/')[0];
+    } else if (asFolder) {
+      folderName = 'SharedFolder';
+    }
+
+    this.stagedFiles.set(picked);
+    this.stagedRelativePaths.set(relPaths);
+    this.stagedAsFolder.set(asFolder);
+    this.stagedFolderName.set(folderName);
+  }
+
+  clearStagedFiles(): void {
+    this.stagedFiles.set([]);
+    this.stagedRelativePaths.set([]);
+    this.stagedAsFolder.set(false);
+    this.stagedFolderName.set('');
+    this.uploadProgress.set(null);
+  }
+
+  downloadAttachment(att: ChatAttachmentDto): void {
+    if (this.downloadingId() === att.id) return;
+    this.downloadingId.set(att.id);
+    this.chatService.downloadAttachment(att.id).subscribe({
+      next: (blob) => {
+        this.downloadingId.set(null);
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = att.fileName;
+        link.click();
+        URL.revokeObjectURL(url);
+      },
+      error: () => {
+        this.downloadingId.set(null);
+        this.toastService.showError('Unable to download attachment.', 'Download Failed');
+      }
+    });
+  }
+
+  openImageLightbox(att: ChatAttachmentDto, src: string): void {
+    this.lightboxImage.set({ att, src });
+  }
+
+  private preloadMessageImages(msgs: ChatMessageDto[]): void {
+    const existing = this.imagePreviewUrls();
+    for (const msg of msgs) {
+      for (const att of msg.attachments ?? []) {
+        if (att.kind === 'Image' && !existing[att.id]) {
+          this.chatService.downloadAttachment(att.id).subscribe({
+            next: (blob) => {
+              const objUrl = URL.createObjectURL(blob);
+              this.imagePreviewUrls.update(map => ({ ...map, [att.id]: objUrl }));
+            },
+            error: () => {}
+          });
+        }
+      }
+    }
+  }
+
+  formatBytes(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
   private handleIncomingMessage(msg: ChatMessageDto): void {
+    this.preloadMessageImages([msg]);
     const active = this.activeConversation();
     if (active && msg.conversationId === active.id) {
       if (!this.messages().some(m => m.id === msg.id)) {
@@ -666,9 +941,13 @@ export class StudentChatComponent implements OnInit, OnDestroy {
       const existing = list[idx];
       const isCurrentOpen = active?.id === msg.conversationId;
       const isSelf = msg.senderId === this.authService.currentUser()?.id;
+      const firstAtt = msg.attachments?.[0];
+      const preview = msg.content || (firstAtt
+        ? (firstAtt.kind === 'Image' ? 'Photo' : firstAtt.kind === 'FolderArchive' ? `Folder: ${firstAtt.fileName}` : firstAtt.fileName)
+        : '');
       const updated: ChatConversationDto = {
         ...existing,
-        lastMessagePreview: msg.content,
+        lastMessagePreview: preview,
         lastMessageSenderName: msg.senderName,
         lastMessageAtUtc: msg.sentAtUtc,
         unreadCount: isCurrentOpen || isSelf ? 0 : existing.unreadCount + 1

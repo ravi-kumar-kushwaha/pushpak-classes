@@ -124,6 +124,64 @@ public class ChatController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, message);
     }
 
+    [HttpPost("conversations/{id:guid}/attachments")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(16 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 16 * 1024 * 1024)]
+    [ProducesResponseType(typeof(ChatMessageDto), StatusCodes.Status201Created)]
+    public async Task<IActionResult> SendAttachments(
+        Guid id,
+        [FromForm] List<IFormFile> files,
+        [FromForm] List<string>? relativePaths,
+        [FromForm] string? caption,
+        [FromForm] bool asFolderArchive = false,
+        [FromForm] string? folderName = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (files == null || files.Count == 0)
+        {
+            return BadRequest(new { message = "Please upload at least one file, image, or folder." });
+        }
+
+        var items = new List<ChatUploadItem>(files.Count);
+        for (int i = 0; i < files.Count; i++)
+        {
+            var formFile = files[i];
+            if (formFile.Length == 0) continue;
+
+            using var ms = new MemoryStream();
+            await formFile.CopyToAsync(ms, cancellationToken);
+            var relPath = (relativePaths != null && i < relativePaths.Count)
+                ? relativePaths[i]
+                : formFile.FileName;
+
+            items.Add(new ChatUploadItem
+            {
+                FileName = formFile.FileName,
+                RelativePath = relPath,
+                ContentType = formFile.ContentType ?? "application/octet-stream",
+                Data = ms.ToArray()
+            });
+        }
+
+        var message = await _chatService.SendAttachmentsAsync(id, caption, items, asFolderArchive, folderName, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, message);
+    }
+
+    [HttpGet("attachments/{attachmentId:guid}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DownloadAttachment(Guid attachmentId, CancellationToken cancellationToken)
+    {
+        var file = await _chatService.DownloadAttachmentAsync(attachmentId, cancellationToken);
+        if (file == null)
+        {
+            return NotFound();
+        }
+
+        return File(file.Value.Data, file.Value.ContentType, file.Value.FileName);
+    }
+
     [HttpPost("conversations/{id:guid}/read")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> MarkRead(Guid id, CancellationToken cancellationToken)

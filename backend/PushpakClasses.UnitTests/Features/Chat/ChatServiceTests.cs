@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -174,5 +175,100 @@ public class ChatServiceTests
         _currentUserMock.Setup(u => u.UserId).Returns(_bobId);
         await service.LeaveGroupAsync(group.Id);
         (await context.ChatConversations.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SendAttachmentsAsync_SharesImageAndFile_AndBlocksNonMemberDownload()
+    {
+        using var context = CreateDbContext();
+        await SeedUsersAsync(context);
+        var service = new ChatService(context, _currentUserMock.Object, _notifierMock.Object);
+
+        var dm = await service.GetOrCreateDirectConversationAsync(_bobId);
+        var imgBytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 1, 2, 3 };
+        var pdfBytes = new byte[] { 0x25, 0x50, 0x44, 0x46, 4, 5, 6 };
+
+        var msg = await service.SendAttachmentsAsync(
+            dm.Id,
+            "Here are notes and diagram",
+            new[]
+            {
+                new ChatUploadItem { FileName = "diagram.png", ContentType = "image/png", Data = imgBytes },
+                new ChatUploadItem { FileName = "notes.pdf", ContentType = "application/pdf", Data = pdfBytes }
+            });
+
+        msg.Attachments.Should().HaveCount(2);
+        msg.Attachments[0].Kind.Should().Be("Image");
+        msg.Attachments[1].Kind.Should().Be("File");
+
+        var fetchedMsgs = await service.GetMessagesAsync(dm.Id);
+        fetchedMsgs.Should().ContainSingle();
+        fetchedMsgs[0].Attachments.Should().HaveCount(2);
+
+        // Authorized peer downloads PDF
+        _currentUserMock.Setup(u => u.UserId).Returns(_bobId);
+        var downloaded = await service.DownloadAttachmentAsync(msg.Attachments[1].Id);
+        downloaded.Should().NotBeNull();
+        downloaded!.Value.FileName.Should().Be("notes.pdf");
+        downloaded.Value.Data.Should().Equal(pdfBytes);
+
+        // Non-member cannot download
+        _currentUserMock.Setup(u => u.UserId).Returns(_charlieId);
+        var act = () => service.DownloadAttachmentAsync(msg.Attachments[0].Id);
+        var ex = await act.Should().ThrowAsync<AuthException>();
+        ex.Which.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task SendAttachmentsAsync_AsFolderArchive_BundlesFilesIntoZipWithPaths()
+    {
+        using var context = CreateDbContext();
+        await SeedUsersAsync(context);
+        var service = new ChatService(context, _currentUserMock.Object, _notifierMock.Object);
+
+        var group = await service.CreateGroupConversationAsync(new CreateGroupChatRequestDto
+        {
+            Title = "Notes Sharing",
+            MemberIds = new List<Guid> { _bobId }
+        });
+
+        var msg = await service.SendAttachmentsAsync(
+            group.Id,
+            null,
+            new[]
+            {
+                new ChatUploadItem { FileName = "ch1.txt", RelativePath = "Polity/Ch1/ch1.txt", ContentType = "text/plain", Data = System.Text.Encoding.UTF8.GetBytes("Article 14") },
+                new ChatUploadItem { FileName = "ch2.txt", RelativePath = "Polity/Ch2/ch2.txt", ContentType = "text/plain", Data = System.Text.Encoding.UTF8.GetBytes("Article 21") }
+            },
+            asFolderArchive: true,
+            folderName: "Polity");
+
+        msg.Attachments.Should().ContainSingle();
+        var zipAtt = msg.Attachments[0];
+        zipAtt.Kind.Should().Be("FolderArchive");
+        zipAtt.FileName.Should().Be("Polity.zip");
+        zipAtt.ItemCount.Should().Be(2);
+
+        var downloaded = await service.DownloadAttachmentAsync(zipAtt.Id);
+        using var ms = new MemoryStream(downloaded!.Value.Data);
+        using var archive = new ZipArchive(ms, ZipArchiveMode.Read);
+        archive.Entries.Select(e => e.FullName).Should().BeEquivalentTo(new[] { "Polity/Ch1/ch1.txt", "Polity/Ch2/ch2.txt" });
+    }
+
+    [Fact]
+    public async Task SendAttachmentsAsync_BlockedExecutable_ThrowsBadRequest()
+    {
+        using var context = CreateDbContext();
+        await SeedUsersAsync(context);
+        var service = new ChatService(context, _currentUserMock.Object, _notifierMock.Object);
+
+        var dm = await service.GetOrCreateDirectConversationAsync(_bobId);
+        var act = () => service.SendAttachmentsAsync(
+            dm.Id,
+            null,
+            new[] { new ChatUploadItem { FileName = "malware.exe", ContentType = "application/octet-stream", Data = new byte[] { 1, 2 } } });
+
+        var ex = await act.Should().ThrowAsync<AuthException>();
+        ex.Which.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 }

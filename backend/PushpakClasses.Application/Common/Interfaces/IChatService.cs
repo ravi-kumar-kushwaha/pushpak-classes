@@ -12,5 +12,7 @@ public interface IChatService
     Task LeaveGroupAsync(Guid conversationId, CancellationToken cancellationToken = default);
     Task<List<ChatMessageDto>> GetMessagesAsync(Guid conversationId, int take = 60, DateTime? beforeUtc = null, CancellationToken cancellationToken = default);
     Task<ChatMessageDto> SendMessageAsync(Guid conversationId, SendMessageRequestDto request, CancellationToken cancellationToken = default);
+    Task<ChatMessageDto> SendAttachmentsAsync(Guid conversationId, string? caption, IReadOnlyList<ChatUploadItem> files, bool asFolderArchive = false, string? folderName = null, CancellationToken cancellationToken = default);
+    Task<(byte[] Data, string ContentType, string FileName)?> DownloadAttachmentAsync(Guid attachmentId, CancellationToken cancellationToken = default);
     Task MarkConversationReadAsync(Guid conversationId, CancellationToken cancellationToken = default);
 }

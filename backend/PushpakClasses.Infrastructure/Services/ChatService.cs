@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using PushpakClasses.Application.Common.Exceptions;
@@ -9,6 +10,16 @@ namespace PushpakClasses.Infrastructure.Services;
 
 public class ChatService : IChatService
 {
+    private const long MaxAttachmentBatchBytes = 15 * 1024 * 1024; // 15 MB per message batch
+    private static readonly HashSet<string> BlockedExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".exe", ".bat", ".cmd", ".com", ".msi", ".ps1", ".vbs", ".scr", ".pif", ".sh", ".dll"
+    };
+    private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"
+    };
+
     private readonly IPushpakClassesDbContext _context;
     private readonly ICurrentUserService _currentUserService;
     private readonly IChatRealtimeNotifier? _notifier;
@@ -82,8 +93,21 @@ public class ChatService : IChatService
         var lastMessages = await _context.ChatMessages
             .AsNoTracking()
             .Where(m => convIds.Contains(m.ConversationId))
-            .Include(m => m.Sender)
             .OrderByDescending(m => m.SentAtUtc)
+            .Select(m => new
+            {
+                m.Id,
+                m.ConversationId,
+                m.SenderId,
+                SenderName = m.Sender.FullName,
+                m.Content,
+                m.SentAtUtc,
+                FirstAttachment = m.Attachments
+                    .OrderBy(a => a.CreatedAtUtc)
+                    .Select(a => new { a.FileName, a.Kind, a.ItemCount })
+                    .FirstOrDefault(),
+                AttachmentCount = m.Attachments.Count
+            })
             .ToListAsync(cancellationToken);
 
         var latestByConv = lastMessages
@@ -101,7 +125,26 @@ public class ChatService : IChatService
                 (!lastRead.HasValue || m.SentAtUtc > lastRead.Value));
 
             latestByConv.TryGetValue(conv.Id, out var latestMsg);
-            result.Add(MapToConversationDto(conv, userId, latestMsg, unreadCount));
+            string? preview = latestMsg?.Content;
+            if (string.IsNullOrWhiteSpace(preview) && latestMsg?.FirstAttachment != null)
+            {
+                preview = latestMsg.FirstAttachment.Kind switch
+                {
+                    "Image" => latestMsg.AttachmentCount > 1 ? $"Photo ({latestMsg.AttachmentCount} images)" : "Photo",
+                    "FolderArchive" => $"Folder: {latestMsg.FirstAttachment.FileName} ({latestMsg.FirstAttachment.ItemCount} files)",
+                    _ => latestMsg.AttachmentCount > 1
+                        ? $"{latestMsg.FirstAttachment.FileName} (+{latestMsg.AttachmentCount - 1} more)"
+                        : latestMsg.FirstAttachment.FileName
+                };
+            }
+
+            result.Add(MapToConversationDto(
+                conv,
+                userId,
+                preview,
+                latestMsg?.SenderName,
+                latestMsg?.SentAtUtc ?? conv.LastMessageAtUtc,
+                unreadCount));
         }
 
         return result;
@@ -150,7 +193,13 @@ public class ChatService : IChatService
                         m.SenderId != userId &&
                         (!selfMember.LastReadAtUtc.HasValue || m.SentAtUtc > selfMember.LastReadAtUtc.Value), cancellationToken);
 
-            return MapToConversationDto(existing, userId, latestMsg, unreadCount);
+            return MapToConversationDto(
+                existing,
+                userId,
+                latestMsg?.Content,
+                latestMsg?.Sender?.FullName,
+                latestMsg?.SentAtUtc ?? existing.LastMessageAtUtc,
+                unreadCount);
         }
 
         var now = DateTime.UtcNow;
@@ -179,7 +228,7 @@ public class ChatService : IChatService
         }
 
         var reloaded = await LoadConversationWithMembersAsync(conversation.Id, cancellationToken);
-        return MapToConversationDto(reloaded, userId, null, 0);
+        return MapToConversationDto(reloaded, userId, null, null, reloaded.LastMessageAtUtc, 0);
     }
 
     public async Task<ChatConversationDto> CreateGroupConversationAsync(CreateGroupChatRequestDto request, CancellationToken cancellationToken = default)
@@ -243,7 +292,7 @@ public class ChatService : IChatService
         }
 
         var reloaded = await LoadConversationWithMembersAsync(conversation.Id, cancellationToken);
-        return MapToConversationDto(reloaded, userId, null, 0);
+        return MapToConversationDto(reloaded, userId, null, null, reloaded.LastMessageAtUtc, 0);
     }
 
     public async Task<ChatConversationDto> AddGroupMembersAsync(Guid conversationId, AddGroupMembersRequestDto request, CancellationToken cancellationToken = default)
@@ -306,7 +355,7 @@ public class ChatService : IChatService
             await _notifier.NotifyConversationUpdatedAsync(allUserIds, conversation.Id, cancellationToken);
         }
 
-        return MapToConversationDto(reloaded, userId, null, 0);
+        return MapToConversationDto(reloaded, userId, null, null, reloaded.LastMessageAtUtc, 0);
     }
 
     public async Task LeaveGroupAsync(Guid conversationId, CancellationToken cancellationToken = default)
@@ -370,16 +419,37 @@ public class ChatService : IChatService
         }
 
         var messages = await query
-            .Include(m => m.Sender)
             .OrderByDescending(m => m.SentAtUtc)
             .Take(boundedTake)
+            .Select(m => new ChatMessageDto
+            {
+                Id = m.Id,
+                ConversationId = m.ConversationId,
+                SenderId = m.SenderId,
+                SenderName = m.Sender != null ? m.Sender.FullName : "Student",
+                SenderAvatarUrl = m.Sender != null ? m.Sender.ProfileImageUrl : null,
+                Content = m.Content,
+                SentAtUtc = m.SentAtUtc,
+                Attachments = m.Attachments
+                    .OrderBy(a => a.CreatedAtUtc)
+                    .Select(a => new ChatAttachmentDto
+                    {
+                        Id = a.Id,
+                        FileName = a.FileName,
+                        ContentType = a.ContentType,
+                        SizeBytes = a.SizeBytes,
+                        Kind = a.Kind,
+                        ItemCount = a.ItemCount
+                    })
+                    .ToList()
+            })
             .ToListAsync(cancellationToken);
 
         member.LastReadAtUtc = DateTime.UtcNow;
         await _context.SaveChangesAsync(cancellationToken);
 
         messages.Reverse();
-        return messages.Select(MapToMessageDto).ToList();
+        return messages;
     }
 
     public async Task<ChatMessageDto> SendMessageAsync(
@@ -401,6 +471,170 @@ public class ChatService : IChatService
             throw new AuthException("Message content cannot exceed 2000 characters.", HttpStatusCode.BadRequest);
         }
 
+        return await PersistAndBroadcastMessageAsync(conversationId, userId, member, content, new List<ChatAttachment>(), cancellationToken);
+    }
+
+    public async Task<ChatMessageDto> SendAttachmentsAsync(
+        Guid conversationId,
+        string? caption,
+        IReadOnlyList<ChatUploadItem> files,
+        bool asFolderArchive = false,
+        string? folderName = null,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = RequireCurrentUserId();
+        var member = await RequireMembershipAsync(conversationId, userId, cancellationToken);
+
+        if (files == null || files.Count == 0)
+        {
+            throw new AuthException("Please choose at least one file, image, or folder to share.", HttpStatusCode.BadRequest);
+        }
+
+        var trimmedCaption = (caption ?? string.Empty).Trim();
+        if (trimmedCaption.Length > 2000)
+        {
+            throw new AuthException("Message caption cannot exceed 2000 characters.", HttpStatusCode.BadRequest);
+        }
+
+        long totalBytes = 0;
+        var validated = new List<ChatUploadItem>(files.Count);
+        foreach (var file in files)
+        {
+            if (file.Data == null || file.Data.Length == 0)
+            {
+                continue;
+            }
+
+            var safeFileName = SanitizeFileName(file.FileName);
+            var ext = Path.GetExtension(safeFileName);
+            if (!string.IsNullOrEmpty(ext) && BlockedExtensions.Contains(ext))
+            {
+                throw new AuthException($"Executable file type '{ext}' is not allowed in chat.", HttpStatusCode.BadRequest);
+            }
+
+            totalBytes += file.Data.Length;
+            if (totalBytes > MaxAttachmentBatchBytes)
+            {
+                throw new AuthException("Total shared upload size cannot exceed 15 MB per message.", HttpStatusCode.BadRequest);
+            }
+
+            validated.Add(new ChatUploadItem
+            {
+                FileName = safeFileName,
+                RelativePath = SanitizeRelativePath(file.RelativePath, safeFileName),
+                ContentType = string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType.Trim(),
+                Data = file.Data
+            });
+        }
+
+        if (validated.Count == 0)
+        {
+            throw new AuthException("Uploaded files or folder cannot be empty.", HttpStatusCode.BadRequest);
+        }
+
+        var now = DateTime.UtcNow;
+        var attachments = new List<ChatAttachment>();
+
+        if (asFolderArchive)
+        {
+            var resolvedFolder = string.IsNullOrWhiteSpace(folderName)
+                ? InferFolderName(validated[0].RelativePath)
+                : SanitizeFileName(folderName);
+
+            using var archiveStream = new MemoryStream();
+            using (var zip = new ZipArchive(archiveStream, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                var usedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var item in validated)
+                {
+                    var entryPath = EnsureUniqueEntryPath(item.RelativePath, usedPaths);
+                    var entry = zip.CreateEntry(entryPath, CompressionLevel.Optimal);
+                    await using var entryStream = entry.Open();
+                    await entryStream.WriteAsync(item.Data, cancellationToken);
+                }
+            }
+
+            var zipBytes = archiveStream.ToArray();
+            if (zipBytes.Length > MaxAttachmentBatchBytes)
+            {
+                throw new AuthException("Compressed folder exceeds the 15 MB chat attachment limit.", HttpStatusCode.BadRequest);
+            }
+
+            attachments.Add(new ChatAttachment
+            {
+                Id = Guid.NewGuid(),
+                ConversationId = conversationId,
+                FileName = $"{resolvedFolder}.zip",
+                ContentType = "application/zip",
+                SizeBytes = zipBytes.Length,
+                Kind = "FolderArchive",
+                ItemCount = validated.Count,
+                Data = zipBytes,
+                CreatedAtUtc = now
+            });
+        }
+        else
+        {
+            foreach (var item in validated)
+            {
+                var ext = Path.GetExtension(item.FileName);
+                var isImage = item.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
+                    || (!string.IsNullOrEmpty(ext) && ImageExtensions.Contains(ext));
+
+                attachments.Add(new ChatAttachment
+                {
+                    Id = Guid.NewGuid(),
+                    ConversationId = conversationId,
+                    FileName = item.FileName,
+                    ContentType = item.ContentType,
+                    SizeBytes = item.Data.Length,
+                    Kind = isImage ? "Image" : "File",
+                    ItemCount = 1,
+                    Data = item.Data,
+                    CreatedAtUtc = now
+                });
+            }
+        }
+
+        return await PersistAndBroadcastMessageAsync(conversationId, userId, member, trimmedCaption, attachments, cancellationToken);
+    }
+
+    public async Task<(byte[] Data, string ContentType, string FileName)?> DownloadAttachmentAsync(
+        Guid attachmentId,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = RequireCurrentUserId();
+
+        var meta = await _context.ChatAttachments
+            .AsNoTracking()
+            .Where(a => a.Id == attachmentId)
+            .Select(a => new { a.ConversationId })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (meta == null)
+        {
+            return null;
+        }
+
+        await RequireMembershipAsync(meta.ConversationId, userId, cancellationToken);
+
+        var attachment = await _context.ChatAttachments
+            .AsNoTracking()
+            .Where(a => a.Id == attachmentId)
+            .Select(a => new { a.Data, a.ContentType, a.FileName })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return attachment == null ? null : (attachment.Data, attachment.ContentType, attachment.FileName);
+    }
+
+    private async Task<ChatMessageDto> PersistAndBroadcastMessageAsync(
+        Guid conversationId,
+        Guid userId,
+        ChatMember member,
+        string content,
+        List<ChatAttachment> attachments,
+        CancellationToken cancellationToken)
+    {
         var now = DateTime.UtcNow;
         var message = new ChatMessage
         {
@@ -411,6 +645,12 @@ public class ChatService : IChatService
             SentAtUtc = now
         };
 
+        foreach (var att in attachments)
+        {
+            att.MessageId = message.Id;
+            att.ConversationId = conversationId;
+        }
+
         var conversation = await _context.ChatConversations
             .FirstOrDefaultAsync(c => c.Id == conversationId, cancellationToken)
             ?? throw new AuthException("Conversation not found.", HttpStatusCode.NotFound);
@@ -419,6 +659,10 @@ public class ChatService : IChatService
         member.LastReadAtUtc = now;
 
         await _context.ChatMessages.AddAsync(message, cancellationToken);
+        if (attachments.Count > 0)
+        {
+            await _context.ChatAttachments.AddRangeAsync(attachments, cancellationToken);
+        }
         await _context.SaveChangesAsync(cancellationToken);
 
         var sender = await _context.Users
@@ -435,7 +679,16 @@ public class ChatService : IChatService
             SenderName = sender?.FullName ?? "Student",
             SenderAvatarUrl = sender?.ProfileImageUrl,
             Content = message.Content,
-            SentAtUtc = message.SentAtUtc
+            SentAtUtc = message.SentAtUtc,
+            Attachments = attachments.Select(a => new ChatAttachmentDto
+            {
+                Id = a.Id,
+                FileName = a.FileName,
+                ContentType = a.ContentType,
+                SizeBytes = a.SizeBytes,
+                Kind = a.Kind,
+                ItemCount = a.ItemCount
+            }).ToList()
         };
 
         if (_notifier != null)
@@ -499,10 +752,55 @@ public class ChatService : IChatService
         return string.CompareOrdinal(sa, sb) < 0 ? $"{sa}:{sb}" : $"{sb}:{sa}";
     }
 
+    private static string SanitizeFileName(string? name)
+    {
+        var baseName = Path.GetFileName((name ?? string.Empty).Trim());
+        if (string.IsNullOrWhiteSpace(baseName)) return "attachment";
+        var cleaned = string.Join("_", baseName.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
+        return string.IsNullOrWhiteSpace(cleaned) ? "attachment" : cleaned;
+    }
+
+    private static string SanitizeRelativePath(string? relativePath, string fallbackFileName)
+    {
+        if (string.IsNullOrWhiteSpace(relativePath)) return fallbackFileName;
+        var segments = relativePath
+            .Replace('\\', '/')
+            .Split('/', StringSplitOptions.RemoveEmptyEntries)
+            .Where(s => s != "." && s != "..")
+            .Select(SanitizeFileName)
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .ToArray();
+        return segments.Length == 0 ? fallbackFileName : string.Join('/', segments);
+    }
+
+    private static string InferFolderName(string sanitizedRelativePath)
+    {
+        var idx = sanitizedRelativePath.IndexOf('/');
+        return idx > 0 ? sanitizedRelativePath[..idx] : "SharedFolder";
+    }
+
+    private static string EnsureUniqueEntryPath(string path, HashSet<string> usedPaths)
+    {
+        if (usedPaths.Add(path)) return path;
+        var dir = Path.GetDirectoryName(path)?.Replace('\\', '/');
+        var fileNoExt = Path.GetFileNameWithoutExtension(path);
+        var ext = Path.GetExtension(path);
+        var counter = 1;
+        while (true)
+        {
+            var candidateName = $"{fileNoExt}_{counter}{ext}";
+            var candidate = string.IsNullOrEmpty(dir) ? candidateName : $"{dir}/{candidateName}";
+            if (usedPaths.Add(candidate)) return candidate;
+            counter++;
+        }
+    }
+
     private static ChatConversationDto MapToConversationDto(
         ChatConversation conv,
         Guid currentUserId,
-        ChatMessage? latestMsg,
+        string? lastMessagePreview,
+        string? lastMessageSenderName,
+        DateTime lastMessageAtUtc,
         int unreadCount)
     {
         var otherMember = !conv.IsGroup
@@ -520,9 +818,9 @@ public class ChatService : IChatService
             Title = title,
             AvatarUrl = conv.IsGroup ? null : otherMember?.ProfileImageUrl,
             MemberCount = conv.Members.Count,
-            LastMessagePreview = latestMsg?.Content,
-            LastMessageSenderName = latestMsg?.Sender?.FullName,
-            LastMessageAtUtc = latestMsg?.SentAtUtc ?? conv.LastMessageAtUtc,
+            LastMessagePreview = lastMessagePreview,
+            LastMessageSenderName = lastMessageSenderName,
+            LastMessageAtUtc = lastMessageAtUtc,
             UnreadCount = unreadCount,
             Members = conv.Members
                 .Where(m => m.User != null)
@@ -540,15 +838,4 @@ public class ChatService : IChatService
                 .ToList()
         };
     }
-
-    private static ChatMessageDto MapToMessageDto(ChatMessage m) => new()
-    {
-        Id = m.Id,
-        ConversationId = m.ConversationId,
-        SenderId = m.SenderId,
-        SenderName = m.Sender?.FullName ?? "Student",
-        SenderAvatarUrl = m.Sender?.ProfileImageUrl,
-        Content = m.Content,
-        SentAtUtc = m.SentAtUtc
-    };
 }

@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { HttpEventType, HttpResponse } from '@angular/common/http';
 import { of, Subject } from 'rxjs';
 import { StudentChatComponent } from './student-chat.component';
 import { ChatService } from '../../../core/services/chat.service';
@@ -22,6 +23,8 @@ describe('StudentChatComponent', () => {
     createGroup: ReturnType<typeof vi.fn>;
     getMessages: ReturnType<typeof vi.fn>;
     sendMessage: ReturnType<typeof vi.fn>;
+    sendAttachments: ReturnType<typeof vi.fn>;
+    downloadAttachment: ReturnType<typeof vi.fn>;
     markRead: ReturnType<typeof vi.fn>;
     connectRealtime: ReturnType<typeof vi.fn>;
     disconnectRealtime: ReturnType<typeof vi.fn>;
@@ -76,6 +79,8 @@ describe('StudentChatComponent', () => {
         content: 'Hello team!',
         sentAtUtc: new Date().toISOString()
       })),
+      sendAttachments: vi.fn(),
+      downloadAttachment: vi.fn().mockReturnValue(of(new Blob(['img'], { type: 'image/png' }))),
       markRead: vi.fn().mockReturnValue(of(void 0)),
       connectRealtime: vi.fn().mockResolvedValue(undefined),
       disconnectRealtime: vi.fn().mockResolvedValue(undefined),
@@ -130,5 +135,41 @@ describe('StudentChatComponent', () => {
       memberIds: ['peer-2']
     });
     expect(component.activeConversation()?.title).toBe('CSAT Prep');
+  });
+
+  it('uploads staged folder or files via ChatService.sendAttachments and displays attachment card', () => {
+    const folderMsg: ChatMessageDto = {
+      id: 'msg-folder',
+      conversationId: 'conv-1',
+      senderId: 'user-1',
+      senderName: 'Alice',
+      content: 'Polity Notes Folder',
+      sentAtUtc: new Date().toISOString(),
+      attachments: [
+        { id: 'att-1', fileName: 'Polity.zip', contentType: 'application/zip', sizeBytes: 4096, kind: 'FolderArchive', itemCount: 4 }
+      ]
+    };
+    chatServiceMock.sendAttachments.mockReturnValue(of(new HttpResponse({ body: folderMsg })));
+
+    component.selectConversation(mockConv);
+    const fakeFile = new File(['hello'], 'ch1.txt', { type: 'text/plain' });
+    component.stagedFiles.set([fakeFile]);
+    component.stagedRelativePaths.set(['Polity/ch1.txt']);
+    component.stagedAsFolder.set(true);
+    component.stagedFolderName.set('Polity');
+    component.draftMessage.set('Polity Notes Folder');
+    component.onSendMessage();
+    fixture.detectChanges();
+
+    expect(chatServiceMock.sendAttachments).toHaveBeenCalledWith(
+      'conv-1',
+      [fakeFile],
+      ['Polity/ch1.txt'],
+      'Polity Notes Folder',
+      true,
+      'Polity'
+    );
+    expect(fixture.nativeElement.textContent).toContain('Polity.zip');
+    expect(fixture.nativeElement.textContent).toContain('4 files');
   });
 });

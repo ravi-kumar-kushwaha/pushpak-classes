@@ -10,4 +10,5 @@ public class ChatMessage
 
     public ChatConversation Conversation { get; set; } = null!;
     public User Sender { get; set; } = null!;
+    public ICollection<ChatAttachment> Attachments { get; set; } = new List<ChatAttachment>();
 }

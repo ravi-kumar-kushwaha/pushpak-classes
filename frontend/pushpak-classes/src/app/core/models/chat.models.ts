@@ -28,6 +28,15 @@ export interface ChatConversationDto {
   members: ChatMemberDto[];
 }
 
+export interface ChatAttachmentDto {
+  id: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  kind: 'Image' | 'File' | 'FolderArchive' | string;
+  itemCount: number;
+}
+
 export interface ChatMessageDto {
   id: string;
   conversationId: string;
@@ -36,6 +45,7 @@ export interface ChatMessageDto {
   senderAvatarUrl?: string | null;
   content: string;
   sentAtUtc: string;
+  attachments?: ChatAttachmentDto[];
 }
 
 export interface CreateGroupChatRequestDto {

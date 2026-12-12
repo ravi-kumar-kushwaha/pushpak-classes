@@ -21,6 +21,7 @@ public interface IPushpakClassesDbContext
     DbSet<ChatConversation> ChatConversations { get; }
     DbSet<ChatMember> ChatMembers { get; }
     DbSet<ChatMessage> ChatMessages { get; }
+    DbSet<ChatAttachment> ChatAttachments { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

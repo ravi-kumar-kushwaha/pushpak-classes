@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpEvent, HttpParams } from '@angular/common/http';
 import { Observable, Subject } from 'rxjs';
 import * as signalR from '@microsoft/signalr';
 import { environment } from '../../../environments/environment';
@@ -71,6 +71,39 @@ export class ChatService {
 
   sendMessage(conversationId: string, content: string): Observable<ChatMessageDto> {
     return this.http.post<ChatMessageDto>(`${this.apiUrl}/conversations/${conversationId}/messages`, { content });
+  }
+
+  sendAttachments(
+    conversationId: string,
+    files: File[],
+    relativePaths: string[],
+    caption?: string,
+    asFolderArchive: boolean = false,
+    folderName?: string
+  ): Observable<HttpEvent<ChatMessageDto>> {
+    const formData = new FormData();
+    files.forEach((f, idx) => {
+      formData.append('files', f, f.name);
+      formData.append('relativePaths', relativePaths[idx] || f.name);
+    });
+    if (caption && caption.trim()) {
+      formData.append('caption', caption.trim());
+    }
+    formData.append('asFolderArchive', String(asFolderArchive));
+    if (folderName) {
+      formData.append('folderName', folderName);
+    }
+
+    return this.http.post<ChatMessageDto>(`${this.apiUrl}/conversations/${conversationId}/attachments`, formData, {
+      reportProgress: true,
+      observe: 'events'
+    });
+  }
+
+  downloadAttachment(attachmentId: string): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/attachments/${attachmentId}`, {
+      responseType: 'blob'
+    });
   }
 
   markRead(conversationId: string): Observable<void> {
