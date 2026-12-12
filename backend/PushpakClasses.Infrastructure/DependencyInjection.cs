@@ -118,6 +118,7 @@ public static class DependencyInjection
         services.AddScoped<IAutoSubmitJob, AutoSubmitJob>();
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IPdfCertificateService, PdfCertificateService>();
+        services.AddScoped<IChatService, ChatService>();
 
         // Hangfire Setup
         var hangfireSettings = configuration.GetSection(HangfireSettings.SectionName).Get<HangfireSettings>();

@@ -18,6 +18,9 @@ public interface IPushpakClassesDbContext
     DbSet<AttemptFeedback> AttemptFeedbacks { get; }
     DbSet<ReattemptRequest> ReattemptRequests { get; }
     DbSet<AuditLog> AuditLogs { get; }
+    DbSet<ChatConversation> ChatConversations { get; }
+    DbSet<ChatMember> ChatMembers { get; }
+    DbSet<ChatMessage> ChatMessages { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

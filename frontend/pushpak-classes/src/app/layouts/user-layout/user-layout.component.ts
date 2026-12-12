@@ -136,6 +136,14 @@ import { extractInitials, resolveBackendAssetUrl } from '../../core/utils/url.ut
                 <span>My Attempts</span>
               </a>
               <a 
+                routerLink="/user/chat" 
+                routerLinkActive="active" 
+                (click)="closeSidebar()"
+                class="list-group-item list-group-item-action nav-pill-item d-flex align-items-center gap-2 rounded-3 py-2 px-3 border-0">
+                <i class="bi bi-chat-dots fs-5"></i>
+                <span>Student Chat</span>
+              </a>
+              <a 
                 routerLink="/user/profile" 
                 routerLinkActive="active" 
                 (click)="closeSidebar()"

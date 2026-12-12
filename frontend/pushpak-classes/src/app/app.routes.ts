@@ -62,6 +62,10 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/user/attempts/attempt-history.component').then(m => m.AttemptHistoryComponent)
       },
       {
+        path: 'chat',
+        loadComponent: () => import('./pages/user/chat/student-chat.component').then(m => m.StudentChatComponent)
+      },
+      {
         path: 'attempts/:id/play',
         loadComponent: () => import('./pages/user/quizzes/quiz-play/quiz-play.component').then(m => m.QuizPlayComponent)
       },

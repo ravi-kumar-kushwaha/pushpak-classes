@@ -95,6 +95,8 @@ builder.Services.AddHealthChecks()
 // Add Application (FluentValidation) & Infrastructure (EF Core with DbContextPool, Services)
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
+builder.Services.AddSignalR();
+builder.Services.AddScoped<PushpakClasses.Application.Common.Interfaces.IChatRealtimeNotifier, PushpakClasses.Api.Hubs.SignalRChatNotifier>();
 
 // Add Authentication & JWT Bearer
 var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>() ?? new JwtSettings();
@@ -117,6 +119,19 @@ builder.Services.AddAuthentication(options =>
         ValidAudience = jwtSettings.Audience,
         ValidateLifetime = true,
         ClockSkew = TimeSpan.Zero
+    };
+    options.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = context =>
+        {
+            var accessToken = context.Request.Query["access_token"];
+            var path = context.HttpContext.Request.Path;
+            if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
+            {
+                context.Token = accessToken;
+            }
+            return Task.CompletedTask;
+        }
     };
 });
 
@@ -219,6 +234,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<PushpakClasses.Api.Hubs.ChatHub>("/hubs/chat");
 
 // 7. Health Checks Probes (/health, /health/ready, /health/live)
 app.MapHealthChecks("/health", new HealthCheckOptions

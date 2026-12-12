@@ -26,6 +26,9 @@ public class PushpakClassesDbContext : DbContext, IPushpakClassesDbContext
     public DbSet<AttemptFeedback> AttemptFeedbacks => Set<AttemptFeedback>();
     public DbSet<ReattemptRequest> ReattemptRequests => Set<ReattemptRequest>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<ChatConversation> ChatConversations => Set<ChatConversation>();
+    public DbSet<ChatMember> ChatMembers => Set<ChatMember>();
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

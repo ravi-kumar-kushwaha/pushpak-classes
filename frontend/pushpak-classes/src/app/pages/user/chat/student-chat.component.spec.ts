@@ -1,0 +1,134 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { of, Subject } from 'rxjs';
+import { StudentChatComponent } from './student-chat.component';
+import { ChatService } from '../../../core/services/chat.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
+import { ChatConversationDto, ChatMessageDto, ChatPeerDto } from '../../../core/models/chat.models';
+
+describe('StudentChatComponent', () => {
+  let component: StudentChatComponent;
+  let fixture: ComponentFixture<StudentChatComponent>;
+  let chatServiceMock: {
+    connectionState: ReturnType<typeof signal>;
+    messageReceived$: ReturnType<Subject<ChatMessageDto>['asObservable']>;
+    conversationUpdated$: ReturnType<Subject<{ conversationId: string }>['asObservable']>;
+    typingReceived$: ReturnType<Subject<any>['asObservable']>;
+    getConversations: ReturnType<typeof vi.fn>;
+    getPeers: ReturnType<typeof vi.fn>;
+    getOrCreateDirect: ReturnType<typeof vi.fn>;
+    createGroup: ReturnType<typeof vi.fn>;
+    getMessages: ReturnType<typeof vi.fn>;
+    sendMessage: ReturnType<typeof vi.fn>;
+    markRead: ReturnType<typeof vi.fn>;
+    connectRealtime: ReturnType<typeof vi.fn>;
+    disconnectRealtime: ReturnType<typeof vi.fn>;
+    joinConversation: ReturnType<typeof vi.fn>;
+    sendTyping: ReturnType<typeof vi.fn>;
+  };
+
+  const mockConv: ChatConversationDto = {
+    id: 'conv-1',
+    isGroup: true,
+    title: 'UPSC Polity Group',
+    memberCount: 3,
+    lastMessagePreview: 'Good luck everyone!',
+    lastMessageSenderName: 'Bob Verma',
+    lastMessageAtUtc: new Date().toISOString(),
+    unreadCount: 2,
+    members: []
+  };
+
+  const mockPeer: ChatPeerDto = {
+    id: 'peer-2',
+    fullName: 'Bob Verma',
+    email: 'bob@example.com',
+    role: 'User'
+  };
+
+  beforeEach(async () => {
+    const msgSub = new Subject<ChatMessageDto>();
+    const convSub = new Subject<{ conversationId: string }>();
+    const typingSub = new Subject<any>();
+
+    chatServiceMock = {
+      connectionState: signal('connected'),
+      messageReceived$: msgSub.asObservable(),
+      conversationUpdated$: convSub.asObservable(),
+      typingReceived$: typingSub.asObservable(),
+      getConversations: vi.fn().mockReturnValue(of([mockConv])),
+      getPeers: vi.fn().mockReturnValue(of([mockPeer])),
+      getOrCreateDirect: vi.fn(),
+      createGroup: vi.fn().mockReturnValue(of({
+        ...mockConv,
+        id: 'conv-new',
+        title: 'CSAT Prep',
+        memberCount: 2
+      })),
+      getMessages: vi.fn().mockReturnValue(of([])),
+      sendMessage: vi.fn().mockReturnValue(of({
+        id: 'msg-1',
+        conversationId: 'conv-1',
+        senderId: 'user-1',
+        senderName: 'Alice',
+        content: 'Hello team!',
+        sentAtUtc: new Date().toISOString()
+      })),
+      markRead: vi.fn().mockReturnValue(of(void 0)),
+      connectRealtime: vi.fn().mockResolvedValue(undefined),
+      disconnectRealtime: vi.fn().mockResolvedValue(undefined),
+      joinConversation: vi.fn().mockResolvedValue(undefined),
+      sendTyping: vi.fn().mockResolvedValue(undefined)
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [StudentChatComponent],
+      providers: [
+        { provide: ChatService, useValue: chatServiceMock },
+        { provide: AuthService, useValue: { currentUser: signal({ id: 'user-1', fullName: 'Alice', role: 'User' }) } },
+        { provide: ToastService, useValue: { showSuccess: vi.fn(), showError: vi.fn() } },
+        { provide: ConfirmDialogService, useValue: { confirm: vi.fn().mockResolvedValue(true) } }
+      ]
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(StudentChatComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('loads and displays conversations with unread badges', () => {
+    const text = fixture.nativeElement.textContent || '';
+    expect(text).toContain('UPSC Polity Group');
+    expect(text).toContain('Good luck everyone!');
+  });
+
+  it('selects a conversation, loads messages, and sends a new message', () => {
+    component.selectConversation(mockConv);
+    fixture.detectChanges();
+
+    expect(chatServiceMock.getMessages).toHaveBeenCalledWith('conv-1');
+
+    component.draftMessage.set('Hello team!');
+    component.onSendMessage();
+    fixture.detectChanges();
+
+    expect(chatServiceMock.sendMessage).toHaveBeenCalledWith('conv-1', 'Hello team!');
+    expect(component.messages().some(m => m.content === 'Hello team!')).toBe(true);
+  });
+
+  it('creates a new study group with selected peers', () => {
+    component.openGroupModal();
+    component.groupTitle.set('CSAT Prep');
+    component.togglePeerSelection('peer-2');
+    component.submitCreateGroup();
+    fixture.detectChanges();
+
+    expect(chatServiceMock.createGroup).toHaveBeenCalledWith({
+      title: 'CSAT Prep',
+      memberIds: ['peer-2']
+    });
+    expect(component.activeConversation()?.title).toBe('CSAT Prep');
+  });
+});
