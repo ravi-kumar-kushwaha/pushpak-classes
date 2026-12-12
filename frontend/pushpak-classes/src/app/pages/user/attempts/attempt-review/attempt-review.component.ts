@@ -85,7 +85,7 @@ import { AttemptReviewDto, OptionReviewDto } from '../../../../core/models/repor
                   <h3 class="fw-bold mb-0 text-warning">CALCULATING</h3>
                   <span class="badge bg-warning text-dark mt-1">{{ r.status }}</span>
                 } @else {
-                  <div class="d-inline-flex align-items-center justify-content-center rounded-circle p-4 mb-2 shadow-sm"
+                  <div class="d-inline-flex align-items-center justify-content-center rounded-circle p-4 mb-2 shadow-sm score-orb"
                     [ngClass]="r.passed ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'" 
                     style="width: 90px; height: 90px;">
                     <i class="bi fs-1" [ngClass]="r.passed ? 'bi-check-circle-fill' : 'bi-x-circle-fill'"></i>
@@ -224,6 +224,20 @@ import { AttemptReviewDto, OptionReviewDto } from '../../../../core/models/repor
       .border-end-md {
         border-right: 1px solid #e2e8f0;
       }
+    }
+    .score-orb {
+      animation: scorePop 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes scorePop {
+      0% { opacity: 0; transform: scale(0.65) rotate(-10deg); }
+      65% { opacity: 1; transform: scale(1.08) rotate(2deg); }
+      100% { opacity: 1; transform: scale(1) rotate(0); }
+    }
+    .option-review-card {
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .option-review-card:hover {
+      transform: translateX(2px);
     }
     .option-review-card.correct-selected {
       background-color: #ecfdf5;

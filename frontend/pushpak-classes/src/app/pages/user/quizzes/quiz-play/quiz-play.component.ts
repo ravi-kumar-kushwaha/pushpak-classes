@@ -325,19 +325,37 @@ import {
       50% { opacity: 0.9; transform: scale(1.02); }
     }
     .option-card {
-      transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
       background-color: #fff;
       border-color: #e2e8f0 !important;
     }
     .option-card:hover {
       background-color: #f8fafc;
       border-color: #a5b4fc !important;
-      transform: translateY(-1px);
+      transform: translateX(3px);
+    }
+    .option-card:active {
+      transform: scale(0.99);
     }
     .option-card.selected {
       background: linear-gradient(135deg, #eef2ff 0%, #eff6ff 100%);
       border-color: #4f46e5 !important;
-      box-shadow: 0 0 0 1px #4f46e5, 0 4px 12px rgba(79, 70, 229, 0.12);
+      box-shadow: 0 0 0 1px #4f46e5, 0 4px 14px rgba(79, 70, 229, 0.14);
+    }
+    .option-card.selected .option-indicator i {
+      animation: iconPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes iconPop {
+      0% { transform: scale(0.75); }
+      55% { transform: scale(1.22); }
+      100% { transform: scale(1); }
+    }
+    .navigator-sticky {
+      animation: navSlideDown 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes navSlideDown {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
     }
     .palette-grid {
       display: grid;
@@ -354,7 +372,14 @@ import {
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: all 0.16s ease;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, background 0.16s ease;
+    }
+    .palette-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(15, 23, 42, 0.08);
+    }
+    .palette-btn:active {
+      transform: scale(0.93);
     }
     .palette-btn.active {
       outline: 2.5px solid #4f46e5;

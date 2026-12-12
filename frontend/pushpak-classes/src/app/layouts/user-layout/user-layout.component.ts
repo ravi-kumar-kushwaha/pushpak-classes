@@ -190,7 +190,13 @@ import { TimeService } from '../../core/services/time.service';
       position: fixed;
       inset: 0;
       background-color: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(3px);
+      animation: fadeBackdrop 0.2s ease-out;
       z-index: 1040;
+    }
+    @keyframes fadeBackdrop {
+      from { opacity: 0; }
+      to { opacity: 1; }
     }
     @media (max-width: 991.98px) {
       .brand-title {
@@ -209,7 +215,7 @@ import { TimeService } from '../../core/services/time.service';
         z-index: 1045;
         overflow-y: auto;
         transform: translateX(-100%);
-        transition: transform 0.25s ease-in-out;
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
       }
       .sidebar.sidebar-open {
         transform: translateX(0);

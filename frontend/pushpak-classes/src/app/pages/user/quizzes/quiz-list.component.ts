@@ -377,6 +377,11 @@ import { AvailableQuizDto } from '../../../core/models/quiz.models';
     .quiz-accent-bar {
       height: 4px;
       width: 100%;
+      background-size: 200% 100%;
+      transition: background-position 0.4s ease;
+    }
+    .card-hover:hover .quiz-accent-bar {
+      background-position: 100% 0;
     }
     .accent-open {
       background: linear-gradient(90deg, #10b981 0%, #34d399 100%);

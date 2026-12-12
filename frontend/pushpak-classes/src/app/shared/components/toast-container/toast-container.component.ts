@@ -36,11 +36,12 @@ import { ToastService } from '../../../core/services/toast.service';
       min-width: min(280px, calc(100vw - 1.5rem));
       max-width: min(420px, calc(100vw - 1.5rem));
       width: 100%;
-      animation: fadeIn 0.25s ease-in-out;
+      border-radius: 0.875rem;
+      animation: toastSlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(-10px); }
-      to { opacity: 1; transform: translateY(0); }
+    @keyframes toastSlideIn {
+      from { opacity: 0; transform: translateX(28px) scale(0.95); }
+      to { opacity: 1; transform: translateX(0) scale(1); }
     }
   `]
 })
