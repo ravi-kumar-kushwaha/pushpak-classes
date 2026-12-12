@@ -34,6 +34,12 @@ services:
           type: web
           name: pushpakclasses-web
           property: host
+      - key: Cors__AllowedOrigins__1
+        value: https://pushpakclasses.com
+      - key: Cors__AllowedOrigins__2
+        value: https://www.pushpakclasses.com
+      - key: EmailSettings__AppBaseUrl
+        value: https://pushpakclasses.com
 
   # 2. Frontend SPA (Angular 22 Static Site on Global CDN, Free Tier)
   - type: web

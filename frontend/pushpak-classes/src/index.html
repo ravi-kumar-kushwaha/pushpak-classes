@@ -9,7 +9,11 @@
   <script>
     // Runtime environment configuration for cloud deployments
     window.__env = window.__env || {};
-    if (window.location.hostname.includes('render.com')) {
+    if (
+      window.location.hostname.includes('render.com') ||
+      window.location.hostname === 'pushpakclasses.com' ||
+      window.location.hostname.endsWith('.pushpakclasses.com')
+    ) {
       window.__env.apiUrl = 'https://pushpakclasses-api.onrender.com/api';
     }
   </script>

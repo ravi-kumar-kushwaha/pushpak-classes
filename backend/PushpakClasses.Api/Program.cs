@@ -69,6 +69,8 @@ builder.Services.AddCors(options =>
                 return uri.Host == "localhost"
                     || uri.Host == "127.0.0.1"
                     || uri.Host.EndsWith("onrender.com", StringComparison.OrdinalIgnoreCase)
+                    || uri.Host.Equals("pushpakclasses.com", StringComparison.OrdinalIgnoreCase)
+                    || uri.Host.EndsWith(".pushpakclasses.com", StringComparison.OrdinalIgnoreCase)
                     || allowedOrigins.Any(o => string.Equals(o, origin, StringComparison.OrdinalIgnoreCase) || o.Contains(uri.Host));
             }
             catch
