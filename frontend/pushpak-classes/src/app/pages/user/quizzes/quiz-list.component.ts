@@ -155,7 +155,8 @@ import { AvailableQuizDto } from '../../../core/models/quiz.models';
         <div class="row g-4 mb-4">
           @for (quiz of quizzes(); track quiz.id) {
             <div class="col-12 col-md-6 col-xl-4">
-              <div class="card border-0 shadow-sm h-100 card-hover d-flex flex-column">
+              <div class="card border-0 shadow-sm h-100 card-hover d-flex flex-column overflow-hidden">
+                <div class="quiz-accent-bar" [ngClass]="'accent-' + (quiz.hasActiveAttempt || quiz.status === 'Resume' ? 'resume' : quiz.status.toLowerCase())"></div>
                 <div class="card-body p-3 p-md-4 flex-grow-1">
                   <!-- Category & Status Badge -->
                   <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
@@ -373,6 +374,25 @@ import { AvailableQuizDto } from '../../../core/models/quiz.models';
     </div>
   `,
   styles: [`
+    .quiz-accent-bar {
+      height: 4px;
+      width: 100%;
+    }
+    .accent-open {
+      background: linear-gradient(90deg, #10b981 0%, #34d399 100%);
+    }
+    .accent-resume {
+      background: linear-gradient(90deg, #f59e0b 0%, #fbbf24 100%);
+    }
+    .accent-upcoming {
+      background: linear-gradient(90deg, #4f46e5 0%, #818cf8 100%);
+    }
+    .accent-expired {
+      background: linear-gradient(90deg, #ef4444 0%, #f87171 100%);
+    }
+    .accent-attempted {
+      background: linear-gradient(90deg, #64748b 0%, #94a3b8 100%);
+    }
     .text-truncate-2 {
       display: -webkit-box;
       -webkit-line-clamp: 2;
@@ -380,11 +400,11 @@ import { AvailableQuizDto } from '../../../core/models/quiz.models';
       overflow: hidden;
     }
     .card-hover {
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .card-hover:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 .5rem 1rem rgba(0,0,0,.1) !important;
+      transform: translateY(-3px);
+      box-shadow: 0 12px 24px -6px rgba(79, 70, 229, 0.14) !important;
     }
   `]
 })

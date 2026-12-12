@@ -11,21 +11,26 @@ import { AdminDashboardDto } from '../../../core/models/admin.models';
   imports: [CommonModule, RouterModule, RouterLink],
   template: `
     <div class="container-fluid px-0 px-sm-2">
-      <!-- Admin Header -->
-      <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
-        <div>
-          <h2 class="fw-bold mb-1">Administrator Dashboard</h2>
-          <p class="text-muted mb-0">PushpakClasses System Overview & Real-Time Analytics</p>
-        </div>
-        <div class="d-flex flex-wrap gap-2">
-          <a routerLink="/admin/quizzes" class="btn btn-primary d-flex align-items-center gap-2 shadow-sm">
-            <i class="bi bi-journal-plus"></i>
-            <span>Manage Quizzes</span>
-          </a>
-          <button class="btn btn-outline-secondary d-flex align-items-center gap-2 shadow-sm" (click)="loadDashboard()" [disabled]="isLoading()">
-            <i class="bi bi-arrow-clockwise" [class.spin]="isLoading()"></i>
-            <span>Refresh</span>
-          </button>
+      <!-- Modern Admin Hero Header -->
+      <div class="hero-banner p-3 p-md-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 position-relative" style="z-index: 1;">
+          <div>
+            <span class="badge bg-white bg-opacity-10 text-white border border-white border-opacity-10 mb-2">
+              <i class="bi bi-shield-check text-warning me-1"></i> Control Center
+            </span>
+            <h2 class="fw-bold mb-1 text-white">Administrator Dashboard</h2>
+            <p class="text-white-50 mb-0">PushpakClasses System Overview & Real-Time Analytics</p>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <a routerLink="/admin/quizzes" class="btn btn-light text-primary d-flex align-items-center gap-2 shadow-sm fw-bold">
+              <i class="bi bi-journal-plus"></i>
+              <span>Manage Quizzes</span>
+            </a>
+            <button class="btn btn-outline-light d-flex align-items-center gap-2 border-white border-opacity-25" (click)="loadDashboard()" [disabled]="isLoading()">
+              <i class="bi bi-arrow-clockwise" [class.spin]="isLoading()"></i>
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -59,12 +64,12 @@ import { AdminDashboardDto } from '../../../core/models/admin.models';
         <div class="row g-3 mb-4">
           <div class="col-12 col-sm-6 col-xl-3">
             <div class="card border-0 shadow-sm h-100 hover-card">
-              <div class="card-body d-flex align-items-center">
-                <div class="bg-primary-subtle text-primary p-3 rounded-3 me-3">
+              <div class="card-body d-flex align-items-center gap-3 p-3 p-md-4">
+                <div class="stat-icon-box bg-primary-subtle text-primary">
                   <i class="bi bi-people-fill fs-4"></i>
                 </div>
                 <div>
-                  <div class="text-muted small">Total Candidates</div>
+                  <div class="text-muted small fw-medium">Total Candidates</div>
                   <h4 class="fw-bold mb-0 text-dark">{{ stats()!.totalUsers | number }}</h4>
                 </div>
               </div>
@@ -73,12 +78,12 @@ import { AdminDashboardDto } from '../../../core/models/admin.models';
 
           <div class="col-12 col-sm-6 col-xl-3">
             <div class="card border-0 shadow-sm h-100 hover-card">
-              <div class="card-body d-flex align-items-center">
-                <div class="bg-success-subtle text-success p-3 rounded-3 me-3">
+              <div class="card-body d-flex align-items-center gap-3 p-3 p-md-4">
+                <div class="stat-icon-box bg-success-subtle text-success">
                   <i class="bi bi-journal-check fs-4"></i>
                 </div>
                 <div>
-                  <div class="text-muted small">Total Quizzes</div>
+                  <div class="text-muted small fw-medium">Total Quizzes</div>
                   <h4 class="fw-bold mb-0 text-dark">{{ stats()!.totalQuizzes | number }}</h4>
                 </div>
               </div>
@@ -87,12 +92,12 @@ import { AdminDashboardDto } from '../../../core/models/admin.models';
 
           <div class="col-12 col-sm-6 col-xl-3">
             <div class="card border-0 shadow-sm h-100 hover-card">
-              <div class="card-body d-flex align-items-center">
-                <div class="bg-warning-subtle text-warning p-3 rounded-3 me-3">
+              <div class="card-body d-flex align-items-center gap-3 p-3 p-md-4">
+                <div class="stat-icon-box bg-warning-subtle text-warning">
                   <i class="bi bi-clock-history fs-4"></i>
                 </div>
                 <div>
-                  <div class="text-muted small">Attempts Logged</div>
+                  <div class="text-muted small fw-medium">Attempts Logged</div>
                   <h4 class="fw-bold mb-0 text-dark">{{ stats()!.totalAttempts | number }}</h4>
                 </div>
               </div>
@@ -101,12 +106,12 @@ import { AdminDashboardDto } from '../../../core/models/admin.models';
 
           <div class="col-12 col-sm-6 col-xl-3">
             <div class="card border-0 shadow-sm h-100 hover-card">
-              <div class="card-body d-flex align-items-center">
-                <div class="bg-info-subtle text-info p-3 rounded-3 me-3">
+              <div class="card-body d-flex align-items-center gap-3 p-3 p-md-4">
+                <div class="stat-icon-box bg-info-subtle text-info">
                   <i class="bi bi-award-fill fs-4"></i>
                 </div>
                 <div>
-                  <div class="text-muted small">Average Score</div>
+                  <div class="text-muted small fw-medium">Average Score</div>
                   <h4 class="fw-bold mb-0 text-dark">{{ stats()!.averageScore | number:'1.1-2' }}</h4>
                 </div>
               </div>

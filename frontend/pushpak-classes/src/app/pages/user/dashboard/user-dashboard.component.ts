@@ -14,16 +14,21 @@ import { UserDashboardDto } from '../../../core/models/report.models';
   imports: [CommonModule, RouterModule, RouterLink],
   template: `
     <div class="container-fluid px-0 px-sm-2">
-      <!-- Greeting Header -->
-      <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
-        <div>
-          <h2 class="fw-bold mb-1">Welcome back, {{ authService.currentUser()?.fullName }}!</h2>
-          <p class="text-muted mb-0">PushpakClasses Timed Assessment & Quiz Portal</p>
+      <!-- Modern Hero Greeting Banner -->
+      <div class="hero-banner p-3 p-md-4 mb-4">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 position-relative" style="z-index: 1;">
+          <div>
+            <span class="badge bg-white bg-opacity-10 text-white border border-white border-opacity-10 mb-2">
+              <i class="bi bi-stars text-warning me-1"></i> Student Workspace
+            </span>
+            <h2 class="fw-bold mb-1 text-white">Welcome back, {{ authService.currentUser()?.fullName }}!</h2>
+            <p class="text-white-50 mb-0">PushpakClasses Timed Assessment & Quiz Portal</p>
+          </div>
+          <a routerLink="/user/quizzes" class="btn btn-light text-primary d-inline-flex align-items-center gap-2 px-3 py-2 shadow-sm">
+            <i class="bi bi-play-circle-fill fs-5"></i>
+            <span class="fw-bold">Take a Quiz</span>
+          </a>
         </div>
-        <a routerLink="/user/quizzes" class="btn btn-primary d-inline-flex align-items-center gap-2 px-3 py-2">
-          <i class="bi bi-play-circle-fill fs-5"></i>
-          <span class="fw-semibold">Take a Quiz</span>
-        </a>
       </div>
 
       <!-- Quick Metrics Cards -->
@@ -31,9 +36,9 @@ import { UserDashboardDto } from '../../../core/models/report.models';
         <!-- Total Attempts -->
         <div class="col-12 col-sm-6 col-xl-3">
           <div class="card border-0 shadow-sm h-100 card-hover">
-            <div class="card-body d-flex align-items-center">
-              <div class="bg-primary-subtle text-primary p-3 rounded-4 me-3">
-                <i class="bi bi-journal-check fs-3"></i>
+            <div class="card-body d-flex align-items-center gap-3 p-3 p-md-4">
+              <div class="stat-icon-box bg-primary-subtle text-primary">
+                <i class="bi bi-journal-check fs-4"></i>
               </div>
               <div>
                 <div class="text-muted small fw-medium">Total Attempts</div>
@@ -46,9 +51,9 @@ import { UserDashboardDto } from '../../../core/models/report.models';
         <!-- Average Score -->
         <div class="col-12 col-sm-6 col-xl-3">
           <div class="card border-0 shadow-sm h-100 card-hover">
-            <div class="card-body d-flex align-items-center">
-              <div class="bg-success-subtle text-success p-3 rounded-4 me-3">
-                <i class="bi bi-graph-up-arrow fs-3"></i>
+            <div class="card-body d-flex align-items-center gap-3 p-3 p-md-4">
+              <div class="stat-icon-box bg-success-subtle text-success">
+                <i class="bi bi-graph-up-arrow fs-4"></i>
               </div>
               <div>
                 <div class="text-muted small fw-medium">Average Score</div>
@@ -63,9 +68,9 @@ import { UserDashboardDto } from '../../../core/models/report.models';
         <!-- Best Score -->
         <div class="col-12 col-sm-6 col-xl-3">
           <div class="card border-0 shadow-sm h-100 card-hover">
-            <div class="card-body d-flex align-items-center">
-              <div class="bg-warning-subtle text-warning p-3 rounded-4 me-3">
-                <i class="bi bi-trophy-fill fs-3 text-warning"></i>
+            <div class="card-body d-flex align-items-center gap-3 p-3 p-md-4">
+              <div class="stat-icon-box bg-warning-subtle text-warning">
+                <i class="bi bi-trophy-fill fs-4 text-warning"></i>
               </div>
               <div>
                 <div class="text-muted small fw-medium">Best Score</div>
@@ -80,9 +85,9 @@ import { UserDashboardDto } from '../../../core/models/report.models';
         <!-- Pass Rate -->
         <div class="col-12 col-sm-6 col-xl-3">
           <div class="card border-0 shadow-sm h-100 card-hover">
-            <div class="card-body d-flex align-items-center">
-              <div class="bg-info-subtle text-info p-3 rounded-4 me-3">
-                <i class="bi bi-patch-check-fill fs-3 text-info"></i>
+            <div class="card-body d-flex align-items-center gap-3 p-3 p-md-4">
+              <div class="stat-icon-box bg-info-subtle text-info">
+                <i class="bi bi-patch-check-fill fs-4 text-info"></i>
               </div>
               <div>
                 <div class="text-muted small fw-medium">Pass Rate</div>

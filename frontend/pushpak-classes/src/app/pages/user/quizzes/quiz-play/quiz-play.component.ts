@@ -29,7 +29,7 @@ import {
     } @else if (attempt(); as att) {
       <div class="quiz-play-container">
         <!-- Sticky Exam Topbar with Authoritative Timer -->
-        <header class="card border-0 shadow-sm mb-3 mb-md-4 sticky-top exam-topbar rounded-0 rounded-bottom">
+        <header class="card border-0 shadow-sm mb-3 mb-md-4 sticky-top exam-topbar rounded-4">
           <div class="card-body p-2 p-md-3 d-flex flex-column flex-lg-row justify-content-between align-items-stretch align-items-lg-center gap-2 gap-md-3">
             <div class="d-flex justify-content-between align-items-start gap-2">
               <div class="min-w-0">
@@ -265,6 +265,10 @@ import {
     .exam-topbar {
       top: 56px;
       z-index: 1020;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(79, 70, 229, 0.1) !important;
     }
     .exam-timer {
       font-size: 0.92rem;
@@ -283,7 +287,7 @@ import {
       }
       .navigator-sticky {
         position: sticky;
-        top: 140px;
+        top: 145px;
       }
     }
     @media (max-width: 575.98px) {
@@ -321,16 +325,19 @@ import {
       50% { opacity: 0.9; transform: scale(1.02); }
     }
     .option-card {
-      transition: background-color 0.15s ease, border-color 0.15s ease;
+      transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
       background-color: #fff;
+      border-color: #e2e8f0 !important;
     }
     .option-card:hover {
       background-color: #f8fafc;
-      border-color: #cbd5e1;
+      border-color: #a5b4fc !important;
+      transform: translateY(-1px);
     }
     .option-card.selected {
-      background-color: #eff6ff;
-      border-color: #3b82f6 !important;
+      background: linear-gradient(135deg, #eef2ff 0%, #eff6ff 100%);
+      border-color: #4f46e5 !important;
+      box-shadow: 0 0 0 1px #4f46e5, 0 4px 12px rgba(79, 70, 229, 0.12);
     }
     .palette-grid {
       display: grid;
@@ -339,24 +346,25 @@ import {
     }
     .palette-btn {
       aspect-ratio: 1;
-      border-radius: 6px;
-      font-weight: 600;
+      border-radius: 10px;
+      font-weight: 700;
       font-size: 0.9rem;
       border: 1px solid #e2e8f0;
       background-color: #fff;
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: all 0.15s;
+      transition: all 0.16s ease;
     }
     .palette-btn.active {
-      outline: 2px solid #2563eb;
+      outline: 2.5px solid #4f46e5;
       outline-offset: 2px;
     }
     .palette-btn.answered {
-      background-color: #2563eb;
+      background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
       color: #fff;
-      border-color: #2563eb;
+      border-color: #4338ca;
+      box-shadow: 0 2px 6px rgba(79, 70, 229, 0.28);
     }
     .palette-btn.unanswered {
       background-color: #f1f5f9;
@@ -365,12 +373,12 @@ import {
     .legend-badge {
       width: 12px;
       height: 12px;
-      border-radius: 3px;
+      border-radius: 4px;
       display: inline-block;
     }
-    .legend-badge.answered { background-color: #2563eb; }
+    .legend-badge.answered { background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%); }
     .legend-badge.unanswered { background-color: #f1f5f9; border: 1px solid #cbd5e1; }
-    .legend-badge.active { background-color: #fff; border: 2px solid #2563eb; }
+    .legend-badge.active { background-color: #fff; border: 2px solid #4f46e5; }
   `]
 })
 export class QuizPlayComponent implements OnInit, OnDestroy {

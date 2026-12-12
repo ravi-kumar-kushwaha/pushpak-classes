@@ -13,7 +13,7 @@ import { ToastService } from '../../../core/services/toast.service';
     <div class="card shadow-lg border-0 rounded-4">
       <div class="card-body p-4 p-md-5">
         <div class="text-center mb-4">
-          <div class="d-inline-flex align-items-center justify-content-center bg-primary-subtle text-primary rounded-circle mb-3" style="width: 56px; height: 56px;">
+          <div class="d-inline-flex align-items-center justify-content-center brand-gradient text-white rounded-4 shadow-sm mb-3" style="width: 56px; height: 56px;">
             <i class="bi bi-box-arrow-in-right fs-3"></i>
           </div>
           <h3 class="fw-bold text-dark">Welcome Back</h3>

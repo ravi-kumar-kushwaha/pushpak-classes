@@ -50,7 +50,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
           </div>
         } @else {
           <div class="text-center mb-4">
-            <div class="d-inline-flex align-items-center justify-content-center bg-primary-subtle text-primary rounded-circle mb-3" style="width: 56px; height: 56px;">
+            <div class="d-inline-flex align-items-center justify-content-center brand-gradient text-white rounded-4 shadow-sm mb-3" style="width: 56px; height: 56px;">
               <i class="bi bi-person-plus-fill fs-3"></i>
             </div>
             <h3 class="fw-bold text-dark">Create Account</h3>
