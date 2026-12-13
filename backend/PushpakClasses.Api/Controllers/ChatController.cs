@@ -68,6 +68,24 @@ public class ChatController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, result);
     }
 
+    [HttpPut("conversations/{id:guid}/title")]
+    [ProducesResponseType(typeof(ChatConversationDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> UpdateGroupTitle(
+        Guid id,
+        [FromBody] UpdateGroupTitleRequestDto request,
+        [FromServices] IValidator<UpdateGroupTitleRequestDto> validator,
+        CancellationToken cancellationToken)
+    {
+        var validationResult = await validator.ValidateAsync(request, cancellationToken);
+        if (!validationResult.IsValid)
+        {
+            throw new ValidationException(validationResult.Errors);
+        }
+
+        var result = await _chatService.UpdateGroupTitleAsync(id, request, cancellationToken);
+        return Ok(result);
+    }
+
     [HttpPost("conversations/{id:guid}/members")]
     [ProducesResponseType(typeof(ChatConversationDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> AddGroupMembers(
@@ -181,6 +199,7 @@ public class ChatController : ControllerBase
         [FromForm] string? caption,
         [FromForm] bool asFolderArchive = false,
         [FromForm] string? folderName = null,
+        [FromForm] Guid? replyToMessageId = null,
         CancellationToken cancellationToken = default)
     {
         if (files == null || files.Count == 0)
@@ -209,8 +228,78 @@ public class ChatController : ControllerBase
             });
         }
 
-        var message = await _chatService.SendAttachmentsAsync(id, caption, items, asFolderArchive, folderName, cancellationToken);
+        var message = await _chatService.SendAttachmentsAsync(id, caption, items, asFolderArchive, folderName, replyToMessageId, cancellationToken);
         return StatusCode(StatusCodes.Status201Created, message);
+    }
+
+    [HttpPut("messages/{messageId:guid}")]
+    [ProducesResponseType(typeof(ChatMessageDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> EditMessage(
+        Guid messageId,
+        [FromBody] EditMessageRequestDto request,
+        [FromServices] IValidator<EditMessageRequestDto> validator,
+        CancellationToken cancellationToken)
+    {
+        var validationResult = await validator.ValidateAsync(request, cancellationToken);
+        if (!validationResult.IsValid)
+        {
+            throw new ValidationException(validationResult.Errors);
+        }
+
+        var message = await _chatService.EditMessageAsync(messageId, request, cancellationToken);
+        return Ok(message);
+    }
+
+    [HttpDelete("messages/{messageId:guid}")]
+    [ProducesResponseType(typeof(ChatMessageDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> DeleteMessage(Guid messageId, CancellationToken cancellationToken)
+    {
+        var message = await _chatService.DeleteMessageAsync(messageId, cancellationToken);
+        return Ok(message);
+    }
+
+    [HttpPost("messages/{messageId:guid}/react")]
+    [ProducesResponseType(typeof(ChatMessageDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ReactToMessage(
+        Guid messageId,
+        [FromBody] ReactMessageRequestDto request,
+        [FromServices] IValidator<ReactMessageRequestDto> validator,
+        CancellationToken cancellationToken)
+    {
+        var validationResult = await validator.ValidateAsync(request, cancellationToken);
+        if (!validationResult.IsValid)
+        {
+            throw new ValidationException(validationResult.Errors);
+        }
+
+        var message = await _chatService.ReactToMessageAsync(messageId, request, cancellationToken);
+        return Ok(message);
+    }
+
+    [HttpPost("messages/{messageId:guid}/star")]
+    [ProducesResponseType(typeof(ToggleStarResponseDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ToggleStarMessage(Guid messageId, CancellationToken cancellationToken)
+    {
+        var result = await _chatService.ToggleStarMessageAsync(messageId, cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpPost("messages/{messageId:guid}/forward")]
+    [ProducesResponseType(typeof(List<ChatMessageDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ForwardMessage(
+        Guid messageId,
+        [FromBody] ForwardMessageRequestDto request,
+        [FromServices] IValidator<ForwardMessageRequestDto> validator,
+        CancellationToken cancellationToken)
+    {
+        var validationResult = await validator.ValidateAsync(request, cancellationToken);
+        if (!validationResult.IsValid)
+        {
+            throw new ValidationException(validationResult.Errors);
+        }
+
+        var messages = await _chatService.ForwardMessageAsync(messageId, request, cancellationToken);
+        return Ok(messages);
     }
 
     [HttpGet("attachments/{attachmentId:guid}")]

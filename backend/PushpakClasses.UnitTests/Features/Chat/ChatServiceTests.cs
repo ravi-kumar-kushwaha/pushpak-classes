@@ -352,4 +352,91 @@ public class ChatServiceTests
         cleared.AvatarUrl.Should().BeNull();
         (await service.GetGroupAvatarAsync(group.Id)).Should().BeNull();
     }
+
+    [Fact]
+    public async Task WhatsAppFeatures_ReplyEditReactStarForwardAndDelete_WorkEndToEnd()
+    {
+        using var context = CreateDbContext();
+        await SeedUsersAsync(context);
+        var service = new ChatService(context, _currentUserMock.Object, _notifierMock.Object);
+
+        var dm = await service.GetOrCreateDirectConversationAsync(_bobId);
+        var group = await service.CreateGroupConversationAsync(new CreateGroupChatRequestDto
+        {
+            Title = "CSAT Study Room",
+            MemberIds = new List<Guid> { _bobId }
+        });
+
+        // Send and reply
+        var original = await service.SendMessageAsync(dm.Id, new SendMessageRequestDto { Content = "Check Article 21 notes" });
+        _currentUserMock.Setup(u => u.UserId).Returns(_bobId);
+        var reply = await service.SendMessageAsync(dm.Id, new SendMessageRequestDto
+        {
+            Content = "Got it, thanks!",
+            ReplyToMessageId = original.Id
+        });
+        reply.ReplyTo.Should().NotBeNull();
+        reply.ReplyTo!.MessageId.Should().Be(original.Id);
+        reply.ReplyTo.ContentSnippet.Should().Contain("Article 21");
+
+        // Bob cannot edit Alice's message
+        var editUnauthorized = () => service.EditMessageAsync(original.Id, new EditMessageRequestDto { Content = "Hacked" });
+        (await editUnauthorized.Should().ThrowAsync<AuthException>()).Which.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        // React, toggle same reaction off, replace reaction
+        var reacted1 = await service.ReactToMessageAsync(original.Id, new ReactMessageRequestDto { Emoji = "👍" });
+        reacted1.Reactions.Should().ContainSingle(r => r.UserId == _bobId && r.Emoji == "👍");
+        var reactedReplaced = await service.ReactToMessageAsync(original.Id, new ReactMessageRequestDto { Emoji = "❤️" });
+        reactedReplaced.Reactions.Should().ContainSingle(r => r.Emoji == "❤️");
+        var reactedRemoved = await service.ReactToMessageAsync(original.Id, new ReactMessageRequestDto { Emoji = "❤️" });
+        reactedRemoved.Reactions.Should().BeEmpty();
+
+        // Star and verify per-user flag
+        var starred = await service.ToggleStarMessageAsync(original.Id);
+        starred.IsStarred.Should().BeTrue();
+        var bobFeed = await service.GetMessagesAsync(dm.Id);
+        bobFeed.Single(m => m.Id == original.Id).IsStarred.Should().BeTrue();
+
+        // Alice edits & forwards to group, then deletes
+        _currentUserMock.Setup(u => u.UserId).Returns(_aliceId);
+        var edited = await service.EditMessageAsync(original.Id, new EditMessageRequestDto { Content = "Check Article 21 updated notes" });
+        edited.IsEdited.Should().BeTrue();
+        edited.Content.Should().Be("Check Article 21 updated notes");
+
+        var forwarded = await service.ForwardMessageAsync(original.Id, new ForwardMessageRequestDto
+        {
+            TargetConversationIds = new List<Guid> { group.Id }
+        });
+        forwarded.Should().ContainSingle();
+        forwarded[0].IsForwarded.Should().BeTrue();
+        forwarded[0].Content.Should().Be("Check Article 21 updated notes");
+
+        var deleted = await service.DeleteMessageAsync(original.Id);
+        deleted.IsDeleted.Should().BeTrue();
+        deleted.Content.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SendAttachmentsAsync_VoiceNoteAudio_AndUpdateGroupTitle_WorkCleanly()
+    {
+        using var context = CreateDbContext();
+        await SeedUsersAsync(context);
+        var service = new ChatService(context, _currentUserMock.Object, _notifierMock.Object);
+
+        var group = await service.CreateGroupConversationAsync(new CreateGroupChatRequestDto
+        {
+            Title = "Initial Group",
+            MemberIds = new List<Guid> { _bobId }
+        });
+
+        var renamed = await service.UpdateGroupTitleAsync(group.Id, new UpdateGroupTitleRequestDto { Title = "Polity Finals Prep" });
+        renamed.Title.Should().Be("Polity Finals Prep");
+
+        var voiceMsg = await service.SendAttachmentsAsync(
+            group.Id,
+            null,
+            new[] { new ChatUploadItem { FileName = "voice-note.webm", ContentType = "audio/webm", Data = new byte[] { 1, 2, 3, 4 } } });
+
+        voiceMsg.Attachments.Should().ContainSingle(a => a.Kind == "Audio" && a.FileName == "voice-note.webm");
+    }
 }

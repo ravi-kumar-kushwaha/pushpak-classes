@@ -8,7 +8,9 @@ import {
   ChatConversationDto,
   ChatMessageDto,
   ChatPeerDto,
+  ConversationReadEventDto,
   CreateGroupChatRequestDto,
+  PresenceEventDto,
   TypingEventDto
 } from '../models/chat.models';
 
@@ -26,12 +28,18 @@ export class ChatService {
   connectionState = signal<ChatConnectionState>('disconnected');
 
   private messageReceivedSubject = new Subject<ChatMessageDto>();
+  private messageUpdatedSubject = new Subject<ChatMessageDto>();
   private conversationUpdatedSubject = new Subject<{ conversationId: string }>();
+  private conversationReadSubject = new Subject<ConversationReadEventDto>();
   private typingReceivedSubject = new Subject<TypingEventDto>();
+  private presenceChangedSubject = new Subject<PresenceEventDto>();
 
   messageReceived$ = this.messageReceivedSubject.asObservable();
+  messageUpdated$ = this.messageUpdatedSubject.asObservable();
   conversationUpdated$ = this.conversationUpdatedSubject.asObservable();
+  conversationRead$ = this.conversationReadSubject.asObservable();
   typingReceived$ = this.typingReceivedSubject.asObservable();
+  presenceChanged$ = this.presenceChangedSubject.asObservable();
 
   getPeers(search?: string): Observable<ChatPeerDto[]> {
     let params = new HttpParams();
@@ -51,6 +59,10 @@ export class ChatService {
 
   createGroup(request: CreateGroupChatRequestDto): Observable<ChatConversationDto> {
     return this.http.post<ChatConversationDto>(`${this.apiUrl}/groups`, request);
+  }
+
+  updateGroupTitle(conversationId: string, title: string): Observable<ChatConversationDto> {
+    return this.http.put<ChatConversationDto>(`${this.apiUrl}/conversations/${conversationId}/title`, { title });
   }
 
   addGroupMembers(conversationId: string, userIds: string[]): Observable<ChatConversationDto> {
@@ -79,8 +91,11 @@ export class ChatService {
     return this.http.get<ChatMessageDto[]>(`${this.apiUrl}/conversations/${conversationId}/messages`, { params });
   }
 
-  sendMessage(conversationId: string, content: string): Observable<ChatMessageDto> {
-    return this.http.post<ChatMessageDto>(`${this.apiUrl}/conversations/${conversationId}/messages`, { content });
+  sendMessage(conversationId: string, content: string, replyToMessageId?: string | null): Observable<ChatMessageDto> {
+    return this.http.post<ChatMessageDto>(`${this.apiUrl}/conversations/${conversationId}/messages`, {
+      content,
+      replyToMessageId: replyToMessageId || null
+    });
   }
 
   sendAttachments(
@@ -89,7 +104,8 @@ export class ChatService {
     relativePaths: string[],
     caption?: string,
     asFolderArchive: boolean = false,
-    folderName?: string
+    folderName?: string,
+    replyToMessageId?: string | null
   ): Observable<HttpEvent<ChatMessageDto>> {
     const formData = new FormData();
     files.forEach((f, idx) => {
@@ -103,11 +119,34 @@ export class ChatService {
     if (folderName) {
       formData.append('folderName', folderName);
     }
+    if (replyToMessageId) {
+      formData.append('replyToMessageId', replyToMessageId);
+    }
 
     return this.http.post<ChatMessageDto>(`${this.apiUrl}/conversations/${conversationId}/attachments`, formData, {
       reportProgress: true,
       observe: 'events'
     });
+  }
+
+  editMessage(messageId: string, content: string): Observable<ChatMessageDto> {
+    return this.http.put<ChatMessageDto>(`${this.apiUrl}/messages/${messageId}`, { content });
+  }
+
+  deleteMessage(messageId: string): Observable<ChatMessageDto> {
+    return this.http.delete<ChatMessageDto>(`${this.apiUrl}/messages/${messageId}`);
+  }
+
+  reactToMessage(messageId: string, emoji: string): Observable<ChatMessageDto> {
+    return this.http.post<ChatMessageDto>(`${this.apiUrl}/messages/${messageId}/react`, { emoji });
+  }
+
+  toggleStarMessage(messageId: string): Observable<{ messageId: string; isStarred: boolean }> {
+    return this.http.post<{ messageId: string; isStarred: boolean }>(`${this.apiUrl}/messages/${messageId}/star`, {});
+  }
+
+  forwardMessage(messageId: string, targetConversationIds: string[]): Observable<ChatMessageDto[]> {
+    return this.http.post<ChatMessageDto[]>(`${this.apiUrl}/messages/${messageId}/forward`, { targetConversationIds });
   }
 
   downloadAttachment(attachmentId: string): Observable<Blob> {
@@ -142,11 +181,20 @@ export class ChatService {
     connection.on('ReceiveMessage', (msg: ChatMessageDto) => {
       this.messageReceivedSubject.next(msg);
     });
+    connection.on('MessageUpdated', (msg: ChatMessageDto) => {
+      this.messageUpdatedSubject.next(msg);
+    });
     connection.on('ConversationUpdated', (payload: { conversationId: string }) => {
       this.conversationUpdatedSubject.next(payload);
     });
+    connection.on('ConversationRead', (payload: ConversationReadEventDto) => {
+      this.conversationReadSubject.next(payload);
+    });
     connection.on('UserTyping', (payload: TypingEventDto) => {
       this.typingReceivedSubject.next(payload);
+    });
+    connection.on('PresenceChanged', (payload: PresenceEventDto) => {
+      this.presenceChangedSubject.next(payload);
     });
 
     connection.onreconnecting(() => this.connectionState.set('connecting'));

@@ -24,15 +24,24 @@ describe('StudentChatComponent', () => {
   let chatServiceMock: {
     connectionState: ReturnType<typeof signal>;
     messageReceived$: ReturnType<Subject<ChatMessageDto>['asObservable']>;
+    messageUpdated$: ReturnType<Subject<ChatMessageDto>['asObservable']>;
     conversationUpdated$: ReturnType<Subject<{ conversationId: string }>['asObservable']>;
+    conversationRead$: ReturnType<Subject<any>['asObservable']>;
     typingReceived$: ReturnType<Subject<any>['asObservable']>;
+    presenceChanged$: ReturnType<Subject<any>['asObservable']>;
     getConversations: ReturnType<typeof vi.fn>;
     getPeers: ReturnType<typeof vi.fn>;
     getOrCreateDirect: ReturnType<typeof vi.fn>;
     createGroup: ReturnType<typeof vi.fn>;
+    updateGroupTitle: ReturnType<typeof vi.fn>;
     getMessages: ReturnType<typeof vi.fn>;
     sendMessage: ReturnType<typeof vi.fn>;
     sendAttachments: ReturnType<typeof vi.fn>;
+    editMessage: ReturnType<typeof vi.fn>;
+    deleteMessage: ReturnType<typeof vi.fn>;
+    reactToMessage: ReturnType<typeof vi.fn>;
+    toggleStarMessage: ReturnType<typeof vi.fn>;
+    forwardMessage: ReturnType<typeof vi.fn>;
     downloadAttachment: ReturnType<typeof vi.fn>;
     uploadGroupAvatar: ReturnType<typeof vi.fn>;
     removeGroupAvatar: ReturnType<typeof vi.fn>;
@@ -64,14 +73,20 @@ describe('StudentChatComponent', () => {
 
   beforeEach(async () => {
     const msgSub = new Subject<ChatMessageDto>();
+    const msgUpdSub = new Subject<ChatMessageDto>();
     const convSub = new Subject<{ conversationId: string }>();
+    const readSub = new Subject<any>();
     const typingSub = new Subject<any>();
+    const presenceSub = new Subject<any>();
 
     chatServiceMock = {
       connectionState: signal('connected'),
       messageReceived$: msgSub.asObservable(),
+      messageUpdated$: msgUpdSub.asObservable(),
       conversationUpdated$: convSub.asObservable(),
+      conversationRead$: readSub.asObservable(),
       typingReceived$: typingSub.asObservable(),
+      presenceChanged$: presenceSub.asObservable(),
       getConversations: vi.fn().mockReturnValue(of([mockConv])),
       getPeers: vi.fn().mockReturnValue(of([mockPeer])),
       getOrCreateDirect: vi.fn(),
@@ -80,6 +95,10 @@ describe('StudentChatComponent', () => {
         id: 'conv-new',
         title: 'CSAT Prep',
         memberCount: 2
+      })),
+      updateGroupTitle: vi.fn().mockReturnValue(of({
+        ...mockConv,
+        title: 'Renamed Study Group'
       })),
       getMessages: vi.fn().mockReturnValue(of([])),
       sendMessage: vi.fn().mockReturnValue(of({
@@ -91,6 +110,43 @@ describe('StudentChatComponent', () => {
         sentAtUtc: new Date().toISOString()
       })),
       sendAttachments: vi.fn(),
+      editMessage: vi.fn().mockReturnValue(of({
+        id: 'msg-1',
+        conversationId: 'conv-1',
+        senderId: 'user-1',
+        senderName: 'Alice',
+        content: 'Updated hello!',
+        isEdited: true,
+        sentAtUtc: new Date().toISOString()
+      })),
+      deleteMessage: vi.fn().mockReturnValue(of({
+        id: 'msg-1',
+        conversationId: 'conv-1',
+        senderId: 'user-1',
+        senderName: 'Alice',
+        content: '',
+        isDeleted: true,
+        sentAtUtc: new Date().toISOString()
+      })),
+      reactToMessage: vi.fn().mockReturnValue(of({
+        id: 'msg-1',
+        conversationId: 'conv-1',
+        senderId: 'user-1',
+        senderName: 'Alice',
+        content: 'Hello team!',
+        sentAtUtc: new Date().toISOString(),
+        reactions: [{ userId: 'user-1', userName: 'Alice', emoji: '👍' }]
+      })),
+      toggleStarMessage: vi.fn().mockReturnValue(of({ messageId: 'msg-1', isStarred: true })),
+      forwardMessage: vi.fn().mockReturnValue(of([{
+        id: 'msg-fwd',
+        conversationId: 'conv-1',
+        senderId: 'user-1',
+        senderName: 'Alice',
+        content: 'Hello team!',
+        isForwarded: true,
+        sentAtUtc: new Date().toISOString()
+      }])),
       downloadAttachment: vi.fn().mockReturnValue(of(new Blob(['img'], { type: 'image/png' }))),
       uploadGroupAvatar: vi.fn().mockReturnValue(of({
         ...mockConv,
@@ -152,7 +208,7 @@ describe('StudentChatComponent', () => {
     component.onSendMessage();
     fixture.detectChanges();
 
-    expect(chatServiceMock.sendMessage).toHaveBeenCalledWith('conv-1', 'Hello team!');
+    expect(chatServiceMock.sendMessage).toHaveBeenCalledWith('conv-1', 'Hello team!', null);
     expect(component.messages().some(m => m.content === 'Hello team!')).toBe(true);
   });
 
@@ -200,7 +256,8 @@ describe('StudentChatComponent', () => {
       ['Polity/ch1.txt'],
       'Polity Notes Folder',
       true,
-      'Polity'
+      'Polity',
+      null
     );
     expect(fixture.nativeElement.textContent).toContain('Polity.zip');
     expect(fixture.nativeElement.textContent).toContain('4 files');
@@ -231,5 +288,48 @@ describe('StudentChatComponent', () => {
     expect(chatServiceMock.uploadGroupAvatar).toHaveBeenCalledWith('conv-1', groupFile);
     expect(component.activeConversation()?.avatarUrl).toBe('/api/chat/conversations/conv-1/avatar?v=123');
     expect(component.conversations().find(c => c.id === 'conv-1')?.avatarUrl).toBe('/api/chat/conversations/conv-1/avatar?v=123');
+  });
+
+  it('supports WhatsApp reply, reaction, star, edit, and forward actions', () => {
+    const baseMsg: ChatMessageDto = {
+      id: 'msg-1',
+      conversationId: 'conv-1',
+      senderId: 'user-1',
+      senderName: 'Alice',
+      content: 'Hello team!',
+      sentAtUtc: new Date().toISOString()
+    };
+    chatServiceMock.getMessages.mockReturnValue(of([baseMsg]));
+    component.selectConversation(mockConv);
+    fixture.detectChanges();
+
+    // Reply passes replyToMessageId
+    component.startReply(baseMsg);
+    component.draftMessage.set('Replying here');
+    component.onSendMessage();
+    expect(chatServiceMock.sendMessage).toHaveBeenCalledWith('conv-1', 'Replying here', 'msg-1');
+
+    // React updates reactions array
+    component.onReactToMessage(baseMsg, '👍');
+    expect(chatServiceMock.reactToMessage).toHaveBeenCalledWith('msg-1', '👍');
+    expect(component.messages().find(m => m.id === 'msg-1')?.reactions?.[0]?.emoji).toBe('👍');
+
+    // Star toggles star flag
+    component.onToggleStar(baseMsg);
+    expect(chatServiceMock.toggleStarMessage).toHaveBeenCalledWith('msg-1');
+    expect(component.messages().find(m => m.id === 'msg-1')?.isStarred).toBe(true);
+
+    // Edit updates content
+    component.startEdit(baseMsg);
+    component.draftMessage.set('Updated hello!');
+    component.onSendMessage();
+    expect(chatServiceMock.editMessage).toHaveBeenCalledWith('msg-1', 'Updated hello!');
+    expect(component.messages().find(m => m.id === 'msg-1')?.content).toBe('Updated hello!');
+
+    // Forward sends to selected conversations
+    component.openForwardModal(baseMsg);
+    component.toggleForwardTarget('conv-1');
+    component.submitForward();
+    expect(chatServiceMock.forwardMessage).toHaveBeenCalledWith('msg-1', ['conv-1']);
   });
 });

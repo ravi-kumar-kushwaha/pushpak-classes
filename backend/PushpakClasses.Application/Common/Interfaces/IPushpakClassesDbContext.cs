@@ -23,6 +23,8 @@ public interface IPushpakClassesDbContext
     DbSet<ChatMessage> ChatMessages { get; }
     DbSet<ChatAttachment> ChatAttachments { get; }
     DbSet<ChatGroupPhoto> ChatGroupPhotos { get; }
+    DbSet<ChatMessageReaction> ChatMessageReactions { get; }
+    DbSet<ChatStarredMessage> ChatStarredMessages { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

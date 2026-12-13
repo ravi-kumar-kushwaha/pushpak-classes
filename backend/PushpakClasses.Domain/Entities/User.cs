@@ -17,6 +17,7 @@ public class User : ISoftDeletable
     public bool IsEmailVerified { get; set; } = false;
     public int FailedLoginCount { get; set; } = 0;
     public DateTime? LockoutEndUtc { get; set; }
+    public DateTime? LastSeenAtUtc { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public bool IsDeleted { get; set; } = false;
 

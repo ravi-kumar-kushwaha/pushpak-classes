@@ -19,26 +19,26 @@ public class ChatService : IChatService
     {
         ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"
     };
+    private static readonly HashSet<string> AudioExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".mp3", ".wav", ".ogg", ".m4a", ".aac", ".opus"
+    };
 
     private readonly IPushpakClassesDbContext _context;
     private readonly ICurrentUserService _currentUserService;
     private readonly IChatRealtimeNotifier? _notifier;
-
-    public ChatService(
-        IPushpakClassesDbContext context,
-        ICurrentUserService currentUserService)
-        : this(context, currentUserService, null)
-    {
-    }
+    private readonly IChatPresenceTracker? _presenceTracker;
 
     public ChatService(
         IPushpakClassesDbContext context,
         ICurrentUserService currentUserService,
-        IChatRealtimeNotifier? notifier)
+        IChatRealtimeNotifier? notifier = null,
+        IChatPresenceTracker? presenceTracker = null)
     {
         _context = context;
         _currentUserService = currentUserService;
         _notifier = notifier;
+        _presenceTracker = presenceTracker;
     }
 
     public async Task<List<ChatPeerDto>> GetPeersAsync(string? search = null, CancellationToken cancellationToken = default)
@@ -66,7 +66,9 @@ public class ChatService : IChatService
                 FullName = u.FullName,
                 Email = u.Email,
                 ProfileImageUrl = u.ProfileImageUrl,
-                Role = u.Role.ToString()
+                Role = u.Role.ToString(),
+                IsOnline = _presenceTracker != null && _presenceTracker.IsOnline(u.Id),
+                LastSeenAtUtc = u.LastSeenAtUtc
             })
             .ToListAsync(cancellationToken);
     }
@@ -101,6 +103,7 @@ public class ChatService : IChatService
                 m.SenderId,
                 SenderName = m.Sender.FullName,
                 m.Content,
+                m.IsDeleted,
                 m.SentAtUtc,
                 FirstAttachment = m.Attachments
                     .OrderBy(a => a.CreatedAtUtc)
@@ -122,15 +125,21 @@ public class ChatService : IChatService
             var unreadCount = lastMessages.Count(m =>
                 m.ConversationId == conv.Id &&
                 m.SenderId != userId &&
+                !m.IsDeleted &&
                 (!lastRead.HasValue || m.SentAtUtc > lastRead.Value));
 
             latestByConv.TryGetValue(conv.Id, out var latestMsg);
-            string? preview = latestMsg?.Content;
-            if (string.IsNullOrWhiteSpace(preview) && latestMsg?.FirstAttachment != null)
+            string? preview = latestMsg == null
+                ? null
+                : latestMsg.IsDeleted
+                    ? "This message was deleted"
+                    : latestMsg.Content;
+            if (latestMsg != null && !latestMsg.IsDeleted && string.IsNullOrWhiteSpace(preview) && latestMsg.FirstAttachment != null)
             {
                 preview = latestMsg.FirstAttachment.Kind switch
                 {
                     "Image" => latestMsg.AttachmentCount > 1 ? $"Photo ({latestMsg.AttachmentCount} images)" : "Photo",
+                    "Audio" => "Voice note",
                     "FolderArchive" => $"Folder: {latestMsg.FirstAttachment.FileName} ({latestMsg.FirstAttachment.ItemCount} files)",
                     _ => latestMsg.AttachmentCount > 1
                         ? $"{latestMsg.FirstAttachment.FileName} (+{latestMsg.AttachmentCount - 1} more)"
@@ -295,6 +304,46 @@ public class ChatService : IChatService
         return MapToConversationDto(reloaded, userId, null, null, reloaded.LastMessageAtUtc, 0);
     }
 
+    public async Task<ChatConversationDto> UpdateGroupTitleAsync(
+        Guid conversationId,
+        UpdateGroupTitleRequestDto request,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = RequireCurrentUserId();
+        var title = (request.Title ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(title) || title.Length > 120)
+        {
+            throw new AuthException("Group name must be between 1 and 120 characters.", HttpStatusCode.BadRequest);
+        }
+
+        var conversation = await _context.ChatConversations
+            .Include(c => c.Members)
+            .FirstOrDefaultAsync(c => c.Id == conversationId, cancellationToken)
+            ?? throw new AuthException("Conversation not found.", HttpStatusCode.NotFound);
+
+        if (!conversation.IsGroup)
+        {
+            throw new AuthException("Only group names can be updated.", HttpStatusCode.BadRequest);
+        }
+
+        if (!conversation.Members.Any(m => m.UserId == userId))
+        {
+            throw new AuthException("You are not a member of this group.", HttpStatusCode.Forbidden);
+        }
+
+        conversation.Title = title;
+        await _context.SaveChangesAsync(cancellationToken);
+
+        if (_notifier != null)
+        {
+            var memberIds = conversation.Members.Select(m => m.UserId).ToList();
+            await _notifier.NotifyConversationUpdatedAsync(memberIds, conversationId, cancellationToken);
+        }
+
+        var reloaded = await LoadConversationWithMembersAsync(conversationId, cancellationToken);
+        return MapToConversationDto(reloaded, userId, null, null, reloaded.LastMessageAtUtc, 0);
+    }
+
     public async Task<ChatConversationDto> AddGroupMembersAsync(Guid conversationId, AddGroupMembersRequestDto request, CancellationToken cancellationToken = default)
     {
         var userId = RequireCurrentUserId();
@@ -421,35 +470,46 @@ public class ChatService : IChatService
         var messages = await query
             .OrderByDescending(m => m.SentAtUtc)
             .Take(boundedTake)
-            .Select(m => new ChatMessageDto
-            {
-                Id = m.Id,
-                ConversationId = m.ConversationId,
-                SenderId = m.SenderId,
-                SenderName = m.Sender != null ? m.Sender.FullName : "Student",
-                SenderAvatarUrl = m.Sender != null ? m.Sender.ProfileImageUrl : null,
-                Content = m.Content,
-                SentAtUtc = m.SentAtUtc,
-                Attachments = m.Attachments
-                    .OrderBy(a => a.CreatedAtUtc)
-                    .Select(a => new ChatAttachmentDto
-                    {
-                        Id = a.Id,
-                        FileName = a.FileName,
-                        ContentType = a.ContentType,
-                        SizeBytes = a.SizeBytes,
-                        Kind = a.Kind,
-                        ItemCount = a.ItemCount
-                    })
-                    .ToList()
-            })
+            .Include(m => m.Sender)
+            .Include(m => m.Attachments)
+            .Include(m => m.Reactions)
+                .ThenInclude(r => r.User)
+            .Include(m => m.ReplyToMessage)
+                .ThenInclude(rm => rm!.Sender)
+            .Include(m => m.ReplyToMessage)
+                .ThenInclude(rm => rm!.Attachments)
             .ToListAsync(cancellationToken);
 
-        member.LastReadAtUtc = DateTime.UtcNow;
+        var msgIds = messages.Select(m => m.Id).ToList();
+        var starredIds = msgIds.Count == 0
+            ? new HashSet<Guid>()
+            : (await _context.ChatStarredMessages
+                .AsNoTracking()
+                .Where(s => s.UserId == userId && msgIds.Contains(s.MessageId))
+                .Select(s => s.MessageId)
+                .ToListAsync(cancellationToken))
+                .ToHashSet();
+
+        var now = DateTime.UtcNow;
+        member.LastReadAtUtc = now;
         await _context.SaveChangesAsync(cancellationToken);
 
+        if (_notifier != null)
+        {
+            var recipientIds = await _context.ChatMembers
+                .AsNoTracking()
+                .Where(m => m.ConversationId == conversationId && m.UserId != userId)
+                .Select(m => m.UserId)
+                .ToListAsync(cancellationToken);
+
+            if (recipientIds.Count > 0)
+            {
+                await _notifier.NotifyConversationReadAsync(recipientIds, conversationId, userId, now, cancellationToken);
+            }
+        }
+
         messages.Reverse();
-        return messages;
+        return messages.Select(m => MapMessageToDto(m, starredIds.Contains(m.Id))).ToList();
     }
 
     public async Task<ChatMessageDto> SendMessageAsync(
@@ -471,7 +531,17 @@ public class ChatService : IChatService
             throw new AuthException("Message content cannot exceed 2000 characters.", HttpStatusCode.BadRequest);
         }
 
-        return await PersistAndBroadcastMessageAsync(conversationId, userId, member, content, new List<ChatAttachment>(), cancellationToken);
+        await ValidateReplyTargetAsync(conversationId, request.ReplyToMessageId, cancellationToken);
+
+        return await PersistAndBroadcastMessageAsync(
+            conversationId,
+            userId,
+            member,
+            content,
+            new List<ChatAttachment>(),
+            request.ReplyToMessageId,
+            false,
+            cancellationToken);
     }
 
     public async Task<ChatMessageDto> SendAttachmentsAsync(
@@ -480,6 +550,7 @@ public class ChatService : IChatService
         IReadOnlyList<ChatUploadItem> files,
         bool asFolderArchive = false,
         string? folderName = null,
+        Guid? replyToMessageId = null,
         CancellationToken cancellationToken = default)
     {
         var userId = RequireCurrentUserId();
@@ -495,6 +566,8 @@ public class ChatService : IChatService
         {
             throw new AuthException("Message caption cannot exceed 2000 characters.", HttpStatusCode.BadRequest);
         }
+
+        await ValidateReplyTargetAsync(conversationId, replyToMessageId, cancellationToken);
 
         long totalBytes = 0;
         var validated = new List<ChatUploadItem>(files.Count);
@@ -580,6 +653,9 @@ public class ChatService : IChatService
                 var ext = Path.GetExtension(item.FileName);
                 var isImage = item.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
                     || (!string.IsNullOrEmpty(ext) && ImageExtensions.Contains(ext));
+                var isAudio = !isImage && (item.ContentType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase)
+                    || (!item.ContentType.StartsWith("video/", StringComparison.OrdinalIgnoreCase)
+                        && !string.IsNullOrEmpty(ext) && AudioExtensions.Contains(ext)));
 
                 attachments.Add(new ChatAttachment
                 {
@@ -588,15 +664,271 @@ public class ChatService : IChatService
                     FileName = item.FileName,
                     ContentType = item.ContentType,
                     SizeBytes = item.Data.Length,
-                    Kind = isImage ? "Image" : "File",
+                    Kind = isImage ? "Image" : isAudio ? "Audio" : "File",
                     ItemCount = 1,
                     Data = item.Data,
-                    CreatedAtUtc = now
+                    CreatedAtUtc = now.AddTicks(attachments.Count)
                 });
             }
         }
 
-        return await PersistAndBroadcastMessageAsync(conversationId, userId, member, trimmedCaption, attachments, cancellationToken);
+        return await PersistAndBroadcastMessageAsync(
+            conversationId,
+            userId,
+            member,
+            trimmedCaption,
+            attachments,
+            replyToMessageId,
+            false,
+            cancellationToken);
+    }
+
+    public async Task<ChatMessageDto> EditMessageAsync(
+        Guid messageId,
+        EditMessageRequestDto request,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = RequireCurrentUserId();
+        var message = await _context.ChatMessages
+            .FirstOrDefaultAsync(m => m.Id == messageId, cancellationToken)
+            ?? throw new AuthException("Message not found.", HttpStatusCode.NotFound);
+
+        await RequireMembershipAsync(message.ConversationId, userId, cancellationToken);
+
+        if (message.SenderId != userId)
+        {
+            throw new AuthException("You can only edit your own messages.", HttpStatusCode.Forbidden);
+        }
+
+        if (message.IsDeleted)
+        {
+            throw new AuthException("Deleted messages cannot be edited.", HttpStatusCode.BadRequest);
+        }
+
+        var content = (request.Content ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(content) || content.Length > 2000)
+        {
+            throw new AuthException("Message content must be between 1 and 2000 characters.", HttpStatusCode.BadRequest);
+        }
+
+        message.Content = content;
+        message.EditedAtUtc = DateTime.UtcNow;
+        await _context.SaveChangesAsync(cancellationToken);
+
+        var dto = await LoadMessageDtoAsync(message.Id, userId, cancellationToken);
+        await BroadcastMessageUpdateAsync(message.ConversationId, dto, alsoUpdateConversationList: true, cancellationToken);
+        return dto;
+    }
+
+    public async Task<ChatMessageDto> DeleteMessageAsync(
+        Guid messageId,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = RequireCurrentUserId();
+        var message = await _context.ChatMessages
+            .Include(m => m.Attachments)
+            .Include(m => m.Reactions)
+            .FirstOrDefaultAsync(m => m.Id == messageId, cancellationToken)
+            ?? throw new AuthException("Message not found.", HttpStatusCode.NotFound);
+
+        await RequireMembershipAsync(message.ConversationId, userId, cancellationToken);
+
+        if (message.SenderId != userId)
+        {
+            throw new AuthException("You can only delete your own messages.", HttpStatusCode.Forbidden);
+        }
+
+        if (!message.IsDeleted)
+        {
+            message.IsDeleted = true;
+            message.DeletedAtUtc = DateTime.UtcNow;
+            message.Content = string.Empty;
+
+            if (message.Attachments.Count > 0)
+            {
+                _context.ChatAttachments.RemoveRange(message.Attachments);
+            }
+            if (message.Reactions.Count > 0)
+            {
+                _context.ChatMessageReactions.RemoveRange(message.Reactions);
+            }
+
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+
+        var dto = await LoadMessageDtoAsync(message.Id, userId, cancellationToken);
+        await BroadcastMessageUpdateAsync(message.ConversationId, dto, alsoUpdateConversationList: true, cancellationToken);
+        return dto;
+    }
+
+    public async Task<ChatMessageDto> ReactToMessageAsync(
+        Guid messageId,
+        ReactMessageRequestDto request,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = RequireCurrentUserId();
+        var message = await _context.ChatMessages
+            .AsNoTracking()
+            .FirstOrDefaultAsync(m => m.Id == messageId, cancellationToken)
+            ?? throw new AuthException("Message not found.", HttpStatusCode.NotFound);
+
+        await RequireMembershipAsync(message.ConversationId, userId, cancellationToken);
+
+        if (message.IsDeleted)
+        {
+            throw new AuthException("Cannot react to a deleted message.", HttpStatusCode.BadRequest);
+        }
+
+        var emoji = (request.Emoji ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(emoji) || emoji.Length > 16)
+        {
+            throw new AuthException("Invalid reaction emoji.", HttpStatusCode.BadRequest);
+        }
+
+        var existing = await _context.ChatMessageReactions
+            .FirstOrDefaultAsync(r => r.MessageId == messageId && r.UserId == userId, cancellationToken);
+
+        if (existing != null)
+        {
+            if (string.Equals(existing.Emoji, emoji, StringComparison.Ordinal))
+            {
+                _context.ChatMessageReactions.Remove(existing);
+            }
+            else
+            {
+                existing.Emoji = emoji;
+                existing.CreatedAtUtc = DateTime.UtcNow;
+            }
+        }
+        else
+        {
+            await _context.ChatMessageReactions.AddAsync(new ChatMessageReaction
+            {
+                Id = Guid.NewGuid(),
+                MessageId = messageId,
+                UserId = userId,
+                Emoji = emoji,
+                CreatedAtUtc = DateTime.UtcNow
+            }, cancellationToken);
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        var dto = await LoadMessageDtoAsync(messageId, userId, cancellationToken);
+        await BroadcastMessageUpdateAsync(message.ConversationId, dto, alsoUpdateConversationList: false, cancellationToken);
+        return dto;
+    }
+
+    public async Task<ToggleStarResponseDto> ToggleStarMessageAsync(
+        Guid messageId,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = RequireCurrentUserId();
+        var message = await _context.ChatMessages
+            .AsNoTracking()
+            .FirstOrDefaultAsync(m => m.Id == messageId, cancellationToken)
+            ?? throw new AuthException("Message not found.", HttpStatusCode.NotFound);
+
+        await RequireMembershipAsync(message.ConversationId, userId, cancellationToken);
+
+        if (message.IsDeleted)
+        {
+            throw new AuthException("Deleted messages cannot be starred.", HttpStatusCode.BadRequest);
+        }
+
+        var existing = await _context.ChatStarredMessages
+            .FirstOrDefaultAsync(s => s.UserId == userId && s.MessageId == messageId, cancellationToken);
+
+        bool isStarred;
+        if (existing != null)
+        {
+            _context.ChatStarredMessages.Remove(existing);
+            isStarred = false;
+        }
+        else
+        {
+            await _context.ChatStarredMessages.AddAsync(new ChatStarredMessage
+            {
+                UserId = userId,
+                MessageId = messageId,
+                StarredAtUtc = DateTime.UtcNow
+            }, cancellationToken);
+            isStarred = true;
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+        return new ToggleStarResponseDto { MessageId = messageId, IsStarred = isStarred };
+    }
+
+    public async Task<List<ChatMessageDto>> ForwardMessageAsync(
+        Guid messageId,
+        ForwardMessageRequestDto request,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = RequireCurrentUserId();
+        var source = await _context.ChatMessages
+            .AsNoTracking()
+            .Include(m => m.Attachments)
+            .FirstOrDefaultAsync(m => m.Id == messageId, cancellationToken)
+            ?? throw new AuthException("Message not found.", HttpStatusCode.NotFound);
+
+        await RequireMembershipAsync(source.ConversationId, userId, cancellationToken);
+
+        if (source.IsDeleted)
+        {
+            throw new AuthException("Deleted messages cannot be forwarded.", HttpStatusCode.BadRequest);
+        }
+
+        var targetIds = (request.TargetConversationIds ?? new List<Guid>())
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .ToList();
+
+        if (targetIds.Count == 0 || targetIds.Count > 20)
+        {
+            throw new AuthException("Select between 1 and 20 conversations to forward to.", HttpStatusCode.BadRequest);
+        }
+
+        var memberships = new List<(Guid ConversationId, ChatMember Member)>(targetIds.Count);
+        foreach (var targetId in targetIds)
+        {
+            var targetMember = await RequireMembershipAsync(targetId, userId, cancellationToken);
+            memberships.Add((targetId, targetMember));
+        }
+
+        var createdMessages = new List<ChatMessageDto>(memberships.Count);
+        var now = DateTime.UtcNow;
+        foreach (var (targetId, targetMember) in memberships)
+        {
+            var clonedAttachments = source.Attachments
+                .OrderBy(a => a.CreatedAtUtc)
+                .Select((a, idx) => new ChatAttachment
+                {
+                    Id = Guid.NewGuid(),
+                    ConversationId = targetId,
+                    FileName = a.FileName,
+                    ContentType = a.ContentType,
+                    SizeBytes = a.SizeBytes,
+                    Kind = a.Kind,
+                    ItemCount = a.ItemCount,
+                    Data = a.Data,
+                    CreatedAtUtc = now.AddTicks(idx)
+                })
+                .ToList();
+
+            var sent = await PersistAndBroadcastMessageAsync(
+                targetId,
+                userId,
+                targetMember,
+                source.Content,
+                clonedAttachments,
+                replyToMessageId: null,
+                isForwarded: true,
+                cancellationToken);
+            createdMessages.Add(sent);
+        }
+
+        return createdMessages;
     }
 
     public async Task<(byte[] Data, string ContentType, string FileName)?> DownloadAttachmentAsync(
@@ -627,12 +959,28 @@ public class ChatService : IChatService
         return attachment == null ? null : (attachment.Data, attachment.ContentType, attachment.FileName);
     }
 
+    private async Task ValidateReplyTargetAsync(Guid conversationId, Guid? replyToMessageId, CancellationToken cancellationToken)
+    {
+        if (!replyToMessageId.HasValue || replyToMessageId.Value == Guid.Empty) return;
+
+        var existsInConversation = await _context.ChatMessages
+            .AsNoTracking()
+            .AnyAsync(m => m.Id == replyToMessageId.Value && m.ConversationId == conversationId, cancellationToken);
+
+        if (!existsInConversation)
+        {
+            throw new AuthException("Replied message was not found in this conversation.", HttpStatusCode.BadRequest);
+        }
+    }
+
     private async Task<ChatMessageDto> PersistAndBroadcastMessageAsync(
         Guid conversationId,
         Guid userId,
         ChatMember member,
         string content,
         List<ChatAttachment> attachments,
+        Guid? replyToMessageId,
+        bool isForwarded,
         CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
@@ -642,7 +990,9 @@ public class ChatService : IChatService
             ConversationId = conversationId,
             SenderId = userId,
             Content = content,
-            SentAtUtc = now
+            SentAtUtc = now,
+            ReplyToMessageId = replyToMessageId,
+            IsForwarded = isForwarded
         };
 
         foreach (var att in attachments)
@@ -665,31 +1015,7 @@ public class ChatService : IChatService
         }
         await _context.SaveChangesAsync(cancellationToken);
 
-        var sender = await _context.Users
-            .AsNoTracking()
-            .Where(u => u.Id == userId)
-            .Select(u => new { u.FullName, u.ProfileImageUrl })
-            .FirstOrDefaultAsync(cancellationToken);
-
-        var dto = new ChatMessageDto
-        {
-            Id = message.Id,
-            ConversationId = message.ConversationId,
-            SenderId = message.SenderId,
-            SenderName = sender?.FullName ?? "Student",
-            SenderAvatarUrl = sender?.ProfileImageUrl,
-            Content = message.Content,
-            SentAtUtc = message.SentAtUtc,
-            Attachments = attachments.Select(a => new ChatAttachmentDto
-            {
-                Id = a.Id,
-                FileName = a.FileName,
-                ContentType = a.ContentType,
-                SizeBytes = a.SizeBytes,
-                Kind = a.Kind,
-                ItemCount = a.ItemCount
-            }).ToList()
-        };
+        var dto = await LoadMessageDtoAsync(message.Id, userId, cancellationToken);
 
         if (_notifier != null)
         {
@@ -709,8 +1035,158 @@ public class ChatService : IChatService
     {
         var userId = RequireCurrentUserId();
         var member = await RequireMembershipAsync(conversationId, userId, cancellationToken);
-        member.LastReadAtUtc = DateTime.UtcNow;
+        var now = DateTime.UtcNow;
+        member.LastReadAtUtc = now;
         await _context.SaveChangesAsync(cancellationToken);
+
+        if (_notifier != null)
+        {
+            var recipientIds = await _context.ChatMembers
+                .AsNoTracking()
+                .Where(m => m.ConversationId == conversationId && m.UserId != userId)
+                .Select(m => m.UserId)
+                .ToListAsync(cancellationToken);
+
+            if (recipientIds.Count > 0)
+            {
+                await _notifier.NotifyConversationReadAsync(recipientIds, conversationId, userId, now, cancellationToken);
+            }
+        }
+    }
+
+    private async Task<ChatMessageDto> LoadMessageDtoAsync(Guid messageId, Guid currentUserId, CancellationToken cancellationToken)
+    {
+        var message = await _context.ChatMessages
+            .AsNoTracking()
+            .Include(m => m.Sender)
+            .Include(m => m.Attachments)
+            .Include(m => m.Reactions)
+                .ThenInclude(r => r.User)
+            .Include(m => m.ReplyToMessage)
+                .ThenInclude(rm => rm!.Sender)
+            .Include(m => m.ReplyToMessage)
+                .ThenInclude(rm => rm!.Attachments)
+            .FirstAsync(m => m.Id == messageId, cancellationToken);
+
+        var isStarred = await _context.ChatStarredMessages
+            .AsNoTracking()
+            .AnyAsync(s => s.UserId == currentUserId && s.MessageId == messageId, cancellationToken);
+
+        return MapMessageToDto(message, isStarred);
+    }
+
+    private async Task BroadcastMessageUpdateAsync(
+        Guid conversationId,
+        ChatMessageDto message,
+        bool alsoUpdateConversationList,
+        CancellationToken cancellationToken)
+    {
+        if (_notifier == null) return;
+
+        var recipientIds = await _context.ChatMembers
+            .AsNoTracking()
+            .Where(m => m.ConversationId == conversationId)
+            .Select(m => m.UserId)
+            .ToListAsync(cancellationToken);
+
+        if (recipientIds.Count == 0) return;
+
+        var broadcastDto = new ChatMessageDto
+        {
+            Id = message.Id,
+            ConversationId = message.ConversationId,
+            SenderId = message.SenderId,
+            SenderName = message.SenderName,
+            SenderAvatarUrl = message.SenderAvatarUrl,
+            Content = message.Content,
+            SentAtUtc = message.SentAtUtc,
+            IsEdited = message.IsEdited,
+            EditedAtUtc = message.EditedAtUtc,
+            IsDeleted = message.IsDeleted,
+            IsForwarded = message.IsForwarded,
+            IsStarred = false,
+            ReplyTo = message.ReplyTo,
+            Reactions = message.Reactions,
+            Attachments = message.Attachments
+        };
+
+        await _notifier.NotifyMessageUpdatedAsync(recipientIds, broadcastDto, cancellationToken);
+        if (alsoUpdateConversationList)
+        {
+            await _notifier.NotifyConversationUpdatedAsync(recipientIds, conversationId, cancellationToken);
+        }
+    }
+
+    private static ChatMessageDto MapMessageToDto(ChatMessage m, bool isStarred)
+    {
+        ChatReplyPreviewDto? replyPreview = null;
+        if (m.ReplyToMessage != null)
+        {
+            var rm = m.ReplyToMessage;
+            var firstAtt = rm.Attachments?.OrderBy(a => a.CreatedAtUtc).FirstOrDefault();
+            var snippet = rm.IsDeleted
+                ? "This message was deleted"
+                : !string.IsNullOrWhiteSpace(rm.Content)
+                    ? (rm.Content.Length > 120 ? rm.Content[..120] + "..." : rm.Content)
+                    : firstAtt?.Kind switch
+                    {
+                        "Image" => "Photo",
+                        "Audio" => "Voice note",
+                        "FolderArchive" => $"Folder: {firstAtt.FileName}",
+                        _ => firstAtt?.FileName ?? string.Empty
+                    };
+
+            replyPreview = new ChatReplyPreviewDto
+            {
+                MessageId = rm.Id,
+                SenderName = rm.Sender?.FullName ?? "Student",
+                ContentSnippet = snippet,
+                AttachmentKind = rm.IsDeleted ? null : firstAtt?.Kind,
+                IsDeleted = rm.IsDeleted
+            };
+        }
+
+        return new ChatMessageDto
+        {
+            Id = m.Id,
+            ConversationId = m.ConversationId,
+            SenderId = m.SenderId,
+            SenderName = m.Sender != null ? m.Sender.FullName : "Student",
+            SenderAvatarUrl = m.Sender != null ? m.Sender.ProfileImageUrl : null,
+            Content = m.IsDeleted ? string.Empty : m.Content,
+            SentAtUtc = m.SentAtUtc,
+            IsEdited = m.EditedAtUtc.HasValue,
+            EditedAtUtc = m.EditedAtUtc,
+            IsDeleted = m.IsDeleted,
+            IsForwarded = m.IsForwarded,
+            IsStarred = isStarred,
+            ReplyTo = replyPreview,
+            Reactions = m.IsDeleted
+                ? new List<ChatReactionDto>()
+                : m.Reactions
+                    .OrderBy(r => r.CreatedAtUtc)
+                    .Select(r => new ChatReactionDto
+                    {
+                        UserId = r.UserId,
+                        UserName = r.User != null ? r.User.FullName : "Student",
+                        Emoji = r.Emoji
+                    })
+                    .ToList(),
+            Attachments = m.IsDeleted
+                ? new List<ChatAttachmentDto>()
+                : m.Attachments
+                    .OrderBy(a => a.CreatedAtUtc)
+                    .Select(a => new ChatAttachmentDto
+                    {
+                        Id = a.Id,
+                        FileName = a.FileName,
+                        ContentType = a.ContentType,
+                        SizeBytes = a.SizeBytes,
+                        Kind = a.Kind,
+                        ItemCount = a.ItemCount
+                    })
+                    .ToList()
+        };
     }
 
     public async Task<ChatConversationDto> UploadGroupAvatarAsync(
@@ -911,7 +1387,7 @@ public class ChatService : IChatService
         }
     }
 
-    private static ChatConversationDto MapToConversationDto(
+    private ChatConversationDto MapToConversationDto(
         ChatConversation conv,
         Guid currentUserId,
         string? lastMessagePreview,
@@ -919,20 +1395,31 @@ public class ChatService : IChatService
         DateTime lastMessageAtUtc,
         int unreadCount)
     {
-        var otherMember = !conv.IsGroup
-            ? conv.Members.FirstOrDefault(m => m.UserId != currentUserId)?.User
+        var otherMembers = conv.Members.Where(m => m.UserId != currentUserId).ToList();
+        var otherUser = !conv.IsGroup
+            ? otherMembers.FirstOrDefault()?.User
             : null;
+
+        DateTime? allOthersReadUpToUtc = null;
+        if (otherMembers.Count > 0 && otherMembers.All(m => m.LastReadAtUtc.HasValue))
+        {
+            allOthersReadUpToUtc = otherMembers.Min(m => m.LastReadAtUtc!.Value);
+        }
 
         var title = conv.IsGroup
             ? (conv.Title ?? "Study Group")
-            : (otherMember?.FullName ?? "Student");
+            : (otherUser?.FullName ?? "Student");
 
         return new ChatConversationDto
         {
             Id = conv.Id,
             IsGroup = conv.IsGroup,
             Title = title,
-            AvatarUrl = conv.IsGroup ? conv.AvatarUrl : otherMember?.ProfileImageUrl,
+            AvatarUrl = conv.IsGroup ? conv.AvatarUrl : otherUser?.ProfileImageUrl,
+            PeerUserId = otherUser?.Id,
+            IsPeerOnline = otherUser != null && (_presenceTracker?.IsOnline(otherUser.Id) == true),
+            PeerLastSeenAtUtc = otherUser?.LastSeenAtUtc,
+            AllOthersReadUpToUtc = allOthersReadUpToUtc,
             MemberCount = conv.Members.Count,
             LastMessagePreview = lastMessagePreview,
             LastMessageSenderName = lastMessageSenderName,
@@ -949,7 +1436,10 @@ public class ChatService : IChatService
                     Email = m.User.Email,
                     ProfileImageUrl = m.User.ProfileImageUrl,
                     IsAdmin = m.IsAdmin,
-                    JoinedAtUtc = m.JoinedAtUtc
+                    IsOnline = _presenceTracker?.IsOnline(m.UserId) == true,
+                    LastSeenAtUtc = m.User.LastSeenAtUtc,
+                    JoinedAtUtc = m.JoinedAtUtc,
+                    LastReadAtUtc = m.LastReadAtUtc
                 })
                 .ToList()
         };

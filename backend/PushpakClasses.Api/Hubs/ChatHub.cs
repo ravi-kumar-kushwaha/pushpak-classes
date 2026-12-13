@@ -10,10 +10,12 @@ namespace PushpakClasses.Api.Hubs;
 public class ChatHub : Hub
 {
     private readonly IPushpakClassesDbContext _context;
+    private readonly IChatPresenceTracker _presenceTracker;
 
-    public ChatHub(IPushpakClassesDbContext context)
+    public ChatHub(IPushpakClassesDbContext context, IChatPresenceTracker presenceTracker)
     {
         _context = context;
+        _presenceTracker = presenceTracker;
     }
 
     public static string UserGroup(Guid userId) => $"user:{userId:N}";
@@ -36,9 +38,50 @@ public class ChatHub : Hub
             {
                 await Groups.AddToGroupAsync(Context.ConnectionId, ConversationGroup(convId));
             }
+
+            if (_presenceTracker.AddConnection(userId, Context.ConnectionId))
+            {
+                await Clients.Others.SendAsync("PresenceChanged", new
+                {
+                    userId,
+                    isOnline = true,
+                    lastSeenAtUtc = (DateTime?)null
+                });
+            }
         }
 
         await base.OnConnectedAsync();
+    }
+
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        var userId = GetUserId();
+        if (userId != Guid.Empty && _presenceTracker.RemoveConnection(userId, Context.ConnectionId))
+        {
+            var now = DateTime.UtcNow;
+            try
+            {
+                var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+                if (user != null)
+                {
+                    user.LastSeenAtUtc = now;
+                    await _context.SaveChangesAsync();
+                }
+            }
+            catch
+            {
+                // Non-fatal: presence disconnect tracking
+            }
+
+            await Clients.Others.SendAsync("PresenceChanged", new
+            {
+                userId,
+                isOnline = false,
+                lastSeenAtUtc = (DateTime?)now
+            });
+        }
+
+        await base.OnDisconnectedAsync(exception);
     }
 
     public async Task JoinConversation(Guid conversationId)

@@ -19,6 +19,14 @@ public class ChatMessageConfiguration : IEntityTypeConfiguration<ChatMessage>
         builder.Property(m => m.SentAtUtc)
             .IsRequired();
 
+        builder.Property(m => m.IsDeleted)
+            .HasDefaultValue(false)
+            .IsRequired();
+
+        builder.Property(m => m.IsForwarded)
+            .HasDefaultValue(false)
+            .IsRequired();
+
         builder.HasOne(m => m.Conversation)
             .WithMany(c => c.Messages)
             .HasForeignKey(m => m.ConversationId)
@@ -29,6 +37,12 @@ public class ChatMessageConfiguration : IEntityTypeConfiguration<ChatMessage>
             .HasForeignKey(m => m.SenderId)
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(m => m.ReplyToMessage)
+            .WithMany()
+            .HasForeignKey(m => m.ReplyToMessageId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.NoAction);
 
         builder.HasIndex(m => new { m.ConversationId, m.SentAtUtc });
     }
